@@ -230,12 +230,16 @@
 
     const cfg = configs[type];
     const heading = Math.random() * Math.PI * 2;
+    const patterns = ["zigzag", "circular", "random", "fast"];
+    const pattern = patterns[Math.floor(Math.random() * patterns.length)];
     entities.push({
       type,
       x: 48 + Math.random() * (WIDTH - 96),
       y: 48 + Math.random() * (HEIGHT - 120),
       heading,
       baseSpeed: cfg.speed,
+      pattern,
+      patternTimer: 3 + Math.random() * 3,
       turnRate: (Math.random() - 0.5) * 2.4,
       turnTimer: 0.6 + Math.random() * 1.4,
       r: cfg.r,
@@ -375,13 +379,30 @@
         continue;
       }
       e.wobble += dt * 4.5;
-      e.turnTimer -= dt;
-      if (e.turnTimer <= 0) {
-        e.turnTimer = 0.5 + Math.random() * 1.5;
-        e.turnRate = (Math.random() - 0.5) * 3.2;
+      e.patternTimer -= dt;
+      if (e.patternTimer <= 0) {
+        const patterns = ["zigzag", "circular", "random", "fast"];
+        e.pattern = patterns[Math.floor(Math.random() * patterns.length)];
+        e.patternTimer = 3 + Math.random() * 3;
       }
 
-      e.heading += e.turnRate * dt;
+      if (e.pattern === "circular") {
+        e.heading += 2.2 * dt;
+      } else if (e.pattern === "random") {
+        e.turnTimer -= dt;
+        if (e.turnTimer <= 0) {
+          e.turnTimer = 0.35 + Math.random() * 0.9;
+          e.turnRate = (Math.random() - 0.5) * 4.5;
+        }
+        e.heading += e.turnRate * dt;
+      } else {
+        e.turnTimer -= dt;
+        if (e.turnTimer <= 0) {
+          e.turnTimer = 0.6 + Math.random() * 1.2;
+          e.turnRate = (Math.random() - 0.5) * 2.0;
+        }
+        e.heading += e.turnRate * dt;
+      }
 
       // Softly steer back into playable arena near edges
       const margin = 46;
@@ -391,9 +412,13 @@
         e.heading += diff * Math.min(1, dt * 4.5);
       }
 
-      const speedPulse = e.baseSpeed * (0.82 + 0.25 * Math.sin(e.wobble * 0.8));
-      e.x += (Math.cos(e.heading) * speedPulse + Math.sin(e.wobble) * 18) * dt;
-      e.y += (Math.sin(e.heading) * speedPulse + Math.cos(e.wobble * 1.3) * 16) * dt;
+      const speedMult = e.pattern === "fast" ? 1.65 : 1;
+      const speedPulse = e.baseSpeed * speedMult * (0.85 + 0.2 * Math.sin(e.wobble * 0.8));
+      const perp = e.heading + Math.PI / 2;
+      const zigOffset = e.pattern === "zigzag" ? Math.sin(e.wobble * 2.4) * 95 : 0;
+
+      e.x += (Math.cos(e.heading) * speedPulse + Math.cos(perp) * zigOffset) * dt;
+      e.y += (Math.sin(e.heading) * speedPulse + Math.sin(perp) * zigOffset) * dt;
 
       e.x = Math.max(24, Math.min(WIDTH - 24, e.x));
       e.y = Math.max(24, Math.min(HEIGHT - 64, e.y));
