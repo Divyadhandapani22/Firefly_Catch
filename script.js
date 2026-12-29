@@ -343,7 +343,7 @@
     state = "gameover";
     stopMusic();
     const lvl = getLevelConfig();
-    const won = reason === "time" && score >= lvl.targetScore;
+    const won = reason === "goal" || (reason === "time" && score >= lvl.targetScore);
     const isNewBest = score > bestScore;
     if (isNewBest) {
       bestScore = score;
@@ -481,6 +481,11 @@
       emitParticles(e.x, e.y, e.color, 16);
       addPopup(e.x, e.y - 10, `+${gained}${combo > 2 ? ` x${combo}` : ""}`, e.color);
       playTone(420 + combo * 55, 0.12, "sine", 0.12);
+      if (score >= getLevelConfig().targetScore) {
+        updateHud();
+        endGame("goal");
+        return;
+      }
     }
     updateHud();
   }
