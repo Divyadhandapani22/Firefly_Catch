@@ -57,6 +57,18 @@
       patterns: ["zigzag", "circular", "random", "fast"],
       hint: null,
     },
+    {
+      level: 3,
+      name: "Midnight Vortex",
+      duration: 90,
+      targetScore: 400,
+      maxEntities: 13,
+      speedScale: 1.25,
+      allowHazards: true,
+      hazardChance: 0.32,
+      patterns: ["zigzag", "circular", "vortex", "fast"],
+      hint: null,
+    },
   ];
   const WIDTH = canvas.width;
   const HEIGHT = canvas.height;
@@ -429,7 +441,9 @@
       }
 
       if (e.pattern === "circular") {
-        e.heading += 2.2 * dt;
+        e.heading += 2.4 * dt;
+      } else if (e.pattern === "vortex") {
+        e.heading += 3.0 * dt;
       } else if (e.pattern === "random") {
         e.turnTimer -= dt;
         if (e.turnTimer <= 0) {
@@ -454,10 +468,11 @@
         e.heading += diff * Math.min(1, dt * 4.5);
       }
 
-      const speedMult = e.pattern === "fast" ? 1.65 : 1;
+      const speedMult = e.pattern === "fast" ? 1.65 : e.pattern === "vortex" ? 1.25 : 1;
       const speedPulse = e.baseSpeed * speedMult * (0.85 + 0.2 * Math.sin(e.wobble * 0.8));
       const perp = e.heading + Math.PI / 2;
-      const zigOffset = e.pattern === "zigzag" ? Math.sin(e.wobble * 2.4) * 95 : 0;
+      const zigOffset =
+        e.pattern === "zigzag" || e.pattern === "vortex" ? Math.sin(e.wobble * 2.6) * 110 : 0;
 
       e.x += (Math.cos(e.heading) * speedPulse + Math.cos(perp) * zigOffset) * dt;
       e.y += (Math.sin(e.heading) * speedPulse + Math.sin(perp) * zigOffset) * dt;
