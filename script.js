@@ -41,23 +41,23 @@
       level: 1,
       name: "Tutorial Meadow",
       duration: 60,
-      targetScore: 100,
+      targetCaught: 10,
       maxEntities: 5,
       speedScale: 0.6,
       allowHazards: false,
       hazardChance: 0,
       patterns: ["circular", "random"],
-      hint: "Tutorial: Touch glowing fireflies to catch them! Reach 100 pts before time runs out.",
+      hint: "Tutorial: Touch glowing fireflies to catch 10 before time runs out!",
     },
     {
       level: 2,
       name: "Twilight Canopy",
       duration: 90,
-      targetScore: 250,
+      targetCaught: 15,
       maxEntities: 11,
-      speedScale: 1.05,
+      speedScale: 1.0,
       allowHazards: true,
-      hazardChance: 0.26,
+      hazardChance: 0.25,
       patterns: ["zigzag", "circular", "random", "fast"],
       hint: null,
     },
@@ -65,11 +65,11 @@
       level: 3,
       name: "Midnight Vortex",
       duration: 90,
-      targetScore: 400,
+      targetCaught: 20,
       maxEntities: 15,
       speedScale: 1.25,
       allowHazards: true,
-      hazardChance: 0.38,
+      hazardChance: 0.35,
       spawnInterval: 0.45,
       patternMin: 1.2,
       patternMax: 2.4,
@@ -80,12 +80,12 @@
       level: 4,
       name: "Storm of Sparks",
       duration: 100,
-      targetScore: 750,
+      targetCaught: 25,
       maxEntities: 20,
       speedScale: 1.55,
       hazardSpeedScale: 1.35,
       allowHazards: true,
-      hazardChance: 0.46,
+      hazardChance: 0.44,
       spawnInterval: 0.32,
       patternMin: 0.6,
       patternMax: 1.4,
@@ -96,12 +96,12 @@
       level: 5,
       name: "Eclipse Finale",
       duration: 120,
-      targetScore: 1250,
+      targetCaught: 30,
       maxEntities: 26,
-      speedScale: 1.95,
+      speedScale: 1.9,
       hazardSpeedScale: 1.5,
       allowHazards: true,
-      hazardChance: 0.5,
+      hazardChance: 0.48,
       spawnInterval: 0.22,
       patternMin: 0.35,
       patternMax: 0.9,
@@ -263,7 +263,7 @@
       btn.className = `level-btn${idx === currentLevelIndex ? " active" : ""}`;
       btn.disabled = idx > unlockedLevelIndex;
       btn.textContent = idx <= unlockedLevelIndex ? `Lv ${lvl.level}` : `Lv ${lvl.level} 🔒`;
-      btn.title = `${lvl.name} (Goal: ${lvl.targetScore})`;
+      btn.title = `${lvl.name} (Goal: ${lvl.targetCaught} fireflies)`;
       btn.addEventListener("click", () => {
         currentLevelIndex = idx;
         renderLevelSelect();
@@ -343,7 +343,7 @@
     state = "gameover";
     stopMusic();
     const lvl = getLevelConfig();
-    const won = reason === "goal" || (reason === "time" && score >= lvl.targetScore);
+    const won = reason === "goal" || (reason === "time" && caughtCount >= lvl.targetCaught);
     const isNewBest = score > bestScore;
     if (isNewBest) {
       bestScore = score;
@@ -352,18 +352,18 @@
     updateHud();
     if (reason === "lives") {
       endEyebrowEl.textContent = "OUT OF LIVES";
-      endTitleEl.textContent = "Game Over!";
-      endSubtitleEl.textContent = "You lost all 3 lives to Red Hazards.";
+      endTitleEl.textContent = "Don't Give Up!";
+      endSubtitleEl.textContent = "Those red hazards are tricky! Take a breath and try again — you've got this!";
     } else if (won && currentLevelIndex === LEVELS.length - 1) {
       endEyebrowEl.textContent = "ULTIMATE VICTORY";
       endTitleEl.textContent = "Forest Master!";
-      endSubtitleEl.textContent = "You conquered all 5 levels of GO120 Firefly Catch!";
+      endSubtitleEl.textContent = "Amazing reflexes! You conquered all 5 levels of GO120 Firefly Catch!";
     } else {
       endEyebrowEl.textContent = won ? "LEVEL COMPLETE" : "TIME'S UP";
-      endTitleEl.textContent = won ? "You Win!" : "Try Again!";
+      endTitleEl.textContent = won ? "Awesome Job!" : "So Close!";
       endSubtitleEl.textContent = won
-        ? `You reached the ${lvl.targetScore}-point goal in ${lvl.name}!`
-        : `Score at least ${lvl.targetScore} points before the ${lvl.duration}s timer runs out.`;
+        ? `You caught ${lvl.targetCaught} fireflies and cleared ${lvl.name}!`
+        : `You caught ${caughtCount} of ${lvl.targetCaught} fireflies. Keep practicing — you're getting faster!`;
     }
     const completedLevels = won ? currentLevelIndex + 1 : currentLevelIndex;
     finalScoreEl.textContent = score;
@@ -478,10 +478,19 @@
       combo = Math.min(8, combo + 1);
       maxCombo = Math.max(maxCombo, combo);
       player.swingTimer = 0.14;
+      const lvl = getLevelConfig();
       emitParticles(e.x, e.y, e.color, 16);
-      addPopup(e.x, e.y - 10, `+${gained}${combo > 2 ? ` x${combo}` : ""}`, e.color);
+      const cheer =
+        caughtCount === Math.ceil(lvl.targetCaught / 2)
+          ? "HALFWAY THERE!"
+          : caughtCount === lvl.targetCaught - 1
+          ? "1 MORE!"
+          : combo >= 5
+          ? "UNSTOPPABLE!"
+          : "";
+      addPopup(e.x, e.y - 10, cheer ? `+${gained} ${cheer}` : `+${gained}${combo > 2 ? ` x${combo}` : ""}`, e.color);
       playTone(420 + combo * 55, 0.12, "sine", 0.12);
-      if (score >= getLevelConfig().targetScore) {
+      if (caughtCount >= lvl.targetCaught) {
         updateHud();
         endGame("goal");
         return;
@@ -1194,7 +1203,7 @@
     }
   });
   playAgainBtn.addEventListener("click", () => {
-    if (currentLevelIndex + 1 >= LEVELS.length && score >= getLevelConfig().targetScore) {
+    if (currentLevelIndex + 1 >= LEVELS.length && caughtCount >= getLevelConfig().targetCaught) {
       currentLevelIndex = 0;
     }
     startGame();
