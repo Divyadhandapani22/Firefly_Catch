@@ -72,6 +72,21 @@
       patterns: ["zigzag", "circular", "vortex", "fast"],
       hint: null,
     },
+    {
+      level: 4,
+      name: "Storm of Sparks",
+      duration: 90,
+      targetScore: 600,
+      maxEntities: 18,
+      speedScale: 1.55,
+      allowHazards: true,
+      hazardChance: 0.44,
+      spawnInterval: 0.35,
+      patternMin: 0.8,
+      patternMax: 1.8,
+      patterns: ["vortex", "zigzag", "fast"],
+      hint: null,
+    },
   ];
   const WIDTH = canvas.width;
   const HEIGHT = canvas.height;
