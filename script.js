@@ -846,18 +846,17 @@
       }
 
       // Tutorial hint banner for Level 1
-    const lvl = getLevelConfig();
-    if (state === "playing" && lvl.hint) {
+    if (state === "playing" && getLevelConfig().hint) {
       ctx.fillStyle = "rgba(15, 23, 42, 0.72)";
       ctx.fillRect(WIDTH / 2 - 280, 14, 560, 28);
       ctx.font = "600 13px Segoe UI, sans-serif";
       ctx.textAlign = "center";
       ctx.fillStyle = "#bae6fd";
-      ctx.fillText(lvl.hint, WIDTH / 2, 33);
+      ctx.fillText(getLevelConfig().hint, WIDTH / 2, 33);
     }
 
     // Active power-up timers
-    const buffList = [];
+    var buffList = [];
     if (activeBuffs.scoreBoost > 0) buffList.push(`2X SCORE ${Math.ceil(activeBuffs.scoreBoost)}s`);
     if (activeBuffs.speedBoost > 0) buffList.push(`SPEED ${Math.ceil(activeBuffs.speedBoost)}s`);
     if (activeBuffs.shield > 0) buffList.push(`SHIELD ${Math.ceil(activeBuffs.shield)}s`);
@@ -996,18 +995,17 @@
     ctx.ellipse(-10 * player.facing, -4, 12, 6, 0, 0, Math.PI * 2);
     ctx.fill();
     // Tutorial hint banner for Level 1
-    const lvl = getLevelConfig();
-    if (state === "playing" && lvl.hint) {
+    if (state === "playing" && getLevelConfig().hint) {
       ctx.fillStyle = "rgba(15, 23, 42, 0.72)";
       ctx.fillRect(WIDTH / 2 - 280, 14, 560, 28);
       ctx.font = "600 13px Segoe UI, sans-serif";
       ctx.textAlign = "center";
       ctx.fillStyle = "#bae6fd";
-      ctx.fillText(lvl.hint, WIDTH / 2, 33);
+      ctx.fillText(getLevelConfig().hint, WIDTH / 2, 33);
     }
 
     // Active power-up timers
-    const buffList = [];
+    var buffList = [];
     if (activeBuffs.scoreBoost > 0) buffList.push(`2X SCORE ${Math.ceil(activeBuffs.scoreBoost)}s`);
     if (activeBuffs.speedBoost > 0) buffList.push(`SPEED ${Math.ceil(activeBuffs.speedBoost)}s`);
     if (activeBuffs.shield > 0) buffList.push(`SHIELD ${Math.ceil(activeBuffs.shield)}s`);
@@ -1062,18 +1060,17 @@
     }
 
     // Tutorial hint banner for Level 1
-    const lvl = getLevelConfig();
-    if (state === "playing" && lvl.hint) {
+    if (state === "playing" && getLevelConfig().hint) {
       ctx.fillStyle = "rgba(15, 23, 42, 0.72)";
       ctx.fillRect(WIDTH / 2 - 280, 14, 560, 28);
       ctx.font = "600 13px Segoe UI, sans-serif";
       ctx.textAlign = "center";
       ctx.fillStyle = "#bae6fd";
-      ctx.fillText(lvl.hint, WIDTH / 2, 33);
+      ctx.fillText(getLevelConfig().hint, WIDTH / 2, 33);
     }
 
     // Active power-up timers
-    const buffList = [];
+    var buffList = [];
     if (activeBuffs.scoreBoost > 0) buffList.push(`2X SCORE ${Math.ceil(activeBuffs.scoreBoost)}s`);
     if (activeBuffs.speedBoost > 0) buffList.push(`SPEED ${Math.ceil(activeBuffs.speedBoost)}s`);
     if (activeBuffs.shield > 0) buffList.push(`SHIELD ${Math.ceil(activeBuffs.shield)}s`);
@@ -1092,18 +1089,17 @@
     ctx.restore();
 
     // Tutorial hint banner for Level 1
-    const lvl = getLevelConfig();
-    if (state === "playing" && lvl.hint) {
+    if (state === "playing" && getLevelConfig().hint) {
       ctx.fillStyle = "rgba(15, 23, 42, 0.72)";
       ctx.fillRect(WIDTH / 2 - 280, 14, 560, 28);
       ctx.font = "600 13px Segoe UI, sans-serif";
       ctx.textAlign = "center";
       ctx.fillStyle = "#bae6fd";
-      ctx.fillText(lvl.hint, WIDTH / 2, 33);
+      ctx.fillText(getLevelConfig().hint, WIDTH / 2, 33);
     }
 
     // Active power-up timers
-    const buffList = [];
+    var buffList = [];
     if (activeBuffs.scoreBoost > 0) buffList.push(`2X SCORE ${Math.ceil(activeBuffs.scoreBoost)}s`);
     if (activeBuffs.speedBoost > 0) buffList.push(`SPEED ${Math.ceil(activeBuffs.speedBoost)}s`);
     if (activeBuffs.shield > 0) buffList.push(`SHIELD ${Math.ceil(activeBuffs.shield)}s`);
