@@ -62,9 +62,36 @@
     phase: Math.random() * Math.PI * 2,
   }));
 
-  const grassBlades = Array.from({ length: 90 }, (_, i) => ({
-    x: (i / 90) * WIDTH + (Math.random() * 10 - 5),
-    h: 28 + Math.random() * 44,
+  const grassBlades = Array.from({ length: 120 }, (_, i) => ({
+    x: (i / 120) * WIDTH + (Math.random() * 8 - 4),
+    h: 24 + Math.random() * 48,
+    phase: Math.random() * Math.PI * 2,
+    hue: Math.random() > 0.7 ? "#0d3b46" : "#061b26",
+  }));
+
+  const bgTrees = [
+    { x: 70, w: 34, h: 250, canopy: 88 },
+    { x: 190, w: 24, h: 205, canopy: 68 },
+    { x: 320, w: 40, h: 270, canopy: 96 },
+    { x: 520, w: 28, h: 215, canopy: 72 },
+    { x: 690, w: 38, h: 260, canopy: 92 },
+    { x: 845, w: 30, h: 230, canopy: 78 },
+  ];
+
+  const glowingPlants = [
+    { x: 115, y: HEIGHT - 28, color: "#38bdf8", glow: "rgba(56, 189, 248, 0.35)", size: 14, kind: "mushroom" },
+    { x: 245, y: HEIGHT - 24, color: "#34d399", glow: "rgba(52, 211, 153, 0.32)", size: 18, kind: "fern" },
+    { x: 420, y: HEIGHT - 26, color: "#c084fc", glow: "rgba(192, 132, 252, 0.35)", size: 13, kind: "mushroom" },
+    { x: 610, y: HEIGHT - 24, color: "#2dd4bf", glow: "rgba(45, 212, 191, 0.35)", size: 17, kind: "fern" },
+    { x: 765, y: HEIGHT - 27, color: "#f472b6", glow: "rgba(244, 114, 182, 0.32)", size: 12, kind: "mushroom" },
+    { x: 890, y: HEIGHT - 25, color: "#38bdf8", glow: "rgba(56, 189, 248, 0.35)", size: 15, kind: "fern" },
+  ];
+
+  const spores = Array.from({ length: 28 }, () => ({
+    x: Math.random() * WIDTH,
+    y: 90 + Math.random() * (HEIGHT - 130),
+    r: 1 + Math.random() * 1.8,
+    speed: 8 + Math.random() * 14,
     phase: Math.random() * Math.PI * 2,
   }));
 
@@ -338,11 +365,36 @@
 
     // Night sky gradient
     const sky = ctx.createLinearGradient(0, 0, 0, HEIGHT);
-    sky.addColorStop(0, "#050917");
-    sky.addColorStop(0.65, "#0d1b38");
-    sky.addColorStop(1, "#07131e");
+    sky.addColorStop(0, "#040714");
+    sky.addColorStop(0.5, "#0b1736");
+    sky.addColorStop(0.85, "#0d2238");
+    sky.addColorStop(1, "#05111a");
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, WIDTH, HEIGHT);
+
+    // Subtle aurora / magical mist
+    const mist = ctx.createRadialGradient(WIDTH * 0.65, HEIGHT * 0.25, 20, WIDTH * 0.65, HEIGHT * 0.25, 360);
+    mist.addColorStop(0, "rgba(56, 189, 248, 0.12)");
+    mist.addColorStop(0.5, "rgba(168, 85, 247, 0.06)");
+    mist.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.fillStyle = mist;
+    ctx.fillRect(0, 0, WIDTH, HEIGHT);
+
+    // Glowing moon
+    const moonX = WIDTH * 0.82;
+    const moonY = 92;
+    const moonGlow = ctx.createRadialGradient(moonX, moonY, 10, moonX, moonY, 95);
+    moonGlow.addColorStop(0, "rgba(254, 249, 195, 0.35)");
+    moonGlow.addColorStop(1, "rgba(254, 249, 195, 0)");
+    ctx.fillStyle = moonGlow;
+    ctx.beginPath();
+    ctx.arc(moonX, moonY, 95, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#fef9c3";
+    ctx.beginPath();
+    ctx.arc(moonX, moonY, 26, 0, Math.PI * 2);
+    ctx.fill();
 
     // Twinkling stars
     const t = now * 0.001;
@@ -351,6 +403,41 @@
       ctx.fillStyle = `rgba(226, 232, 240, ${alpha.toFixed(2)})`;
       ctx.beginPath();
       ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Distant forest ridge
+    ctx.fillStyle = "#061122";
+    ctx.beginPath();
+    ctx.moveTo(0, HEIGHT);
+    for (let x = 0; x <= WIDTH; x += 48) {
+      const ridgeY = HEIGHT - 115 - Math.sin(x * 0.015) * 26 - Math.cos(x * 0.04) * 14;
+      ctx.lineTo(x, ridgeY);
+    }
+    ctx.lineTo(WIDTH, HEIGHT);
+    ctx.closePath();
+    ctx.fill();
+
+    // Mid-ground forest trees
+    for (const tree of bgTrees) {
+      ctx.fillStyle = "#071626";
+      ctx.fillRect(tree.x - tree.w * 0.22, HEIGHT - tree.h, tree.w * 0.44, tree.h);
+      ctx.fillStyle = "#081c2e";
+      ctx.beginPath();
+      ctx.arc(tree.x, HEIGHT - tree.h, tree.canopy * 0.58, 0, Math.PI * 2);
+      ctx.arc(tree.x - tree.canopy * 0.36, HEIGHT - tree.h + 18, tree.canopy * 0.42, 0, Math.PI * 2);
+      ctx.arc(tree.x + tree.canopy * 0.36, HEIGHT - tree.h + 18, tree.canopy * 0.42, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Floating magical forest spores
+    for (const sp of spores) {
+      const driftY = (sp.y - t * sp.speed) % (HEIGHT - 90);
+      const yPos = driftY < 40 ? HEIGHT - 90 + driftY : driftY;
+      const xPos = sp.x + Math.sin(t * 1.2 + sp.phase) * 10;
+      ctx.fillStyle = "rgba(167, 243, 208, 0.35)";
+      ctx.beginPath();
+      ctx.arc(xPos, yPos, sp.r, 0, Math.PI * 2);
       ctx.fill();
     }
 
@@ -381,14 +468,41 @@
     // Meadow grass silhouette
     ctx.fillStyle = "#030b12";
     ctx.fillRect(0, HEIGHT - 26, WIDTH, 26);
-    ctx.strokeStyle = "#061923";
     ctx.lineWidth = 3;
     for (const g of grassBlades) {
       const sway = Math.sin(t * 1.6 + g.phase) * 6;
+      ctx.strokeStyle = g.hue;
       ctx.beginPath();
       ctx.moveTo(g.x, HEIGHT);
       ctx.quadraticCurveTo(g.x + sway * 0.5, HEIGHT - g.h * 0.5, g.x + sway, HEIGHT - g.h);
       ctx.stroke();
+    }
+
+    // Glowing bioluminescent plants & mushrooms
+    for (const plant of glowingPlants) {
+      const pulse = 0.85 + 0.2 * Math.sin(t * 2.4 + plant.x);
+      ctx.fillStyle = plant.glow;
+      ctx.beginPath();
+      ctx.arc(plant.x, plant.y - 6, plant.size * 2.1 * pulse, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (plant.kind === "mushroom") {
+        ctx.fillStyle = "#cbd5e1";
+        ctx.fillRect(plant.x - 2, plant.y - 6, 4, 12);
+        ctx.fillStyle = plant.color;
+        ctx.beginPath();
+        ctx.arc(plant.x, plant.y - 7, plant.size * 0.75, Math.PI, 0);
+        ctx.fill();
+      } else {
+        ctx.strokeStyle = plant.color;
+        ctx.lineWidth = 2.2;
+        for (let b = -1; b <= 1; b++) {
+          ctx.beginPath();
+          ctx.moveTo(plant.x, plant.y + 4);
+          ctx.quadraticCurveTo(plant.x + b * 10, plant.y - plant.size * 0.7, plant.x + b * 14, plant.y - plant.size);
+          ctx.stroke();
+        }
+      }
     }
 
     // Floating score popups
