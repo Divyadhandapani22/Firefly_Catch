@@ -152,6 +152,8 @@ body {
   height: 100%;
   display: block;
   cursor: none;
+  touch-action: none;
+  user-select: none;
 }
 
 .overlay {
@@ -429,5 +431,9 @@ h2 {
 
   h1 {
     font-size: 1.5rem;
+  }
+
+  .final-grid {
+    grid-template-columns: repeat(2, 1fr);
   }
 }

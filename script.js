@@ -618,8 +618,11 @@
       e.x = Math.max(24, Math.min(WIDTH - 24, e.x));
       e.y = Math.max(24, Math.min(HEIGHT - 64, e.y));
 
-      // Catch firefly/moth on direct touch using circle-to-circle collision
-      if (Math.hypot(e.x - player.x, e.y - player.y) <= player.radius + e.r) {
+      // Catch firefly/moth on direct touch using squared-distance collision
+      const dx = e.x - player.x;
+      const dy = e.y - player.y;
+      const rSum = player.radius + e.r;
+      if (dx * dx + dy * dy <= rSum * rSum) {
         catchEntity(i);
         continue;
       }
@@ -662,7 +665,10 @@
         powerUps.splice(i, 1);
         continue;
       }
-      if (Math.hypot(pu.x - player.x, pu.y - player.y) <= player.radius + pu.r) {
+      const pdx = pu.x - player.x;
+      const pdy = pu.y - player.y;
+      const pSum = player.radius + pu.r;
+      if (pdx * pdx + pdy * pdy <= pSum * pSum) {
         powerUps.splice(i, 1);
         if (pu.kind === "score") {
           activeBuffs.scoreBoost = 8;
@@ -1148,6 +1154,15 @@
       const touch = e.touches[0];
       setPointerPos(touch.clientX, touch.clientY);
       triggerCatch();
+    },
+    { passive: false }
+  );
+  canvas.addEventListener(
+    "touchmove",
+    (e) => {
+      e.preventDefault();
+      const touch = e.touches[0];
+      setPointerPos(touch.clientX, touch.clientY);
     },
     { passive: false }
   );
