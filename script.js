@@ -62,10 +62,13 @@
       name: "Midnight Vortex",
       duration: 90,
       targetScore: 400,
-      maxEntities: 13,
+      maxEntities: 15,
       speedScale: 1.25,
       allowHazards: true,
-      hazardChance: 0.32,
+      hazardChance: 0.38,
+      spawnInterval: 0.45,
+      patternMin: 1.2,
+      patternMax: 2.4,
       patterns: ["zigzag", "circular", "vortex", "fast"],
       hint: null,
     },
@@ -87,6 +90,7 @@
   let lastTimestamp = 0;
   let spawnTimer = 0;
   let shakeTimer = 0;
+  let damageFlashTimer = 0;
 
   // Player character
   const player = {
@@ -334,10 +338,11 @@
       score = Math.max(0, score + e.points);
       lives = Math.max(0, lives - 1);
       combo = 1;
-      shakeTimer = 0.22;
-      emitParticles(e.x, e.y, "#a855f7", 18);
-      addPopup(e.x, e.y - 10, `-1 LIFE!`, "#f472b6");
-      playTone(130, 0.2, "sawtooth", 0.12);
+      shakeTimer = 0.25;
+      damageFlashTimer = 0.28;
+      emitParticles(e.x, e.y, "#ef4444", 22);
+      addPopup(e.x, e.y - 10, `-1 LIFE!`, "#f87171");
+      playTone(130, 0.2, "sawtooth", 0.14);
       if (lives <= 0) {
         updateHud();
         endGame("lives");
@@ -388,6 +393,7 @@
     }
 
     if (shakeTimer > 0) shakeTimer = Math.max(0, shakeTimer - dt);
+    if (damageFlashTimer > 0) damageFlashTimer = Math.max(0, damageFlashTimer - dt);
     if (player.swingTimer > 0) player.swingTimer = Math.max(0, player.swingTimer - dt);
 
     // Responsive keyboard movement (WASD + Arrow keys) with smooth acceleration
@@ -419,7 +425,8 @@
     // Spawn fireflies
     const lvl = getLevelConfig();
     spawnTimer += dt;
-    if (spawnTimer >= 0.65 && entities.length < lvl.maxEntities) {
+    const spawnInterval = lvl.spawnInterval || 0.65;
+    if (spawnTimer >= spawnInterval && entities.length < lvl.maxEntities) {
       spawnTimer = 0;
       spawnEntity();
     }
@@ -435,9 +442,12 @@
       e.wobble += dt * 4.5;
       e.patternTimer -= dt;
       if (e.patternTimer <= 0) {
-        const patterns = getLevelConfig().patterns;
+        const lvlCfg = getLevelConfig();
+        const patterns = lvlCfg.patterns;
         e.pattern = patterns[Math.floor(Math.random() * patterns.length)];
-        e.patternTimer = 3 + Math.random() * 3;
+        const minP = lvlCfg.patternMin || 3;
+        const maxP = lvlCfg.patternMax || 6;
+        e.patternTimer = minP + Math.random() * (maxP - minP);
       }
 
       if (e.pattern === "circular") {
@@ -670,6 +680,11 @@
       ctx.fillText(lvl.hint, WIDTH / 2, 33);
     }
 
+    if (damageFlashTimer > 0) {
+      ctx.fillStyle = `rgba(239, 68, 68, ${(damageFlashTimer / 0.28) * 0.28})`;
+      ctx.fillRect(0, 0, WIDTH, HEIGHT);
+    }
+
     ctx.restore();
     }
 
@@ -771,6 +786,11 @@
       ctx.fillText(lvl.hint, WIDTH / 2, 33);
     }
 
+    if (damageFlashTimer > 0) {
+      ctx.fillStyle = `rgba(239, 68, 68, ${(damageFlashTimer / 0.28) * 0.28})`;
+      ctx.fillRect(0, 0, WIDTH, HEIGHT);
+    }
+
     ctx.restore();
 
     // Cloak / body
@@ -812,6 +832,11 @@
       ctx.fillText(lvl.hint, WIDTH / 2, 33);
     }
 
+    if (damageFlashTimer > 0) {
+      ctx.fillStyle = `rgba(239, 68, 68, ${(damageFlashTimer / 0.28) * 0.28})`;
+      ctx.fillRect(0, 0, WIDTH, HEIGHT);
+    }
+
     ctx.restore();
 
     // Tutorial hint banner for Level 1
@@ -823,6 +848,11 @@
       ctx.textAlign = "center";
       ctx.fillStyle = "#bae6fd";
       ctx.fillText(lvl.hint, WIDTH / 2, 33);
+    }
+
+    if (damageFlashTimer > 0) {
+      ctx.fillStyle = `rgba(239, 68, 68, ${(damageFlashTimer / 0.28) * 0.28})`;
+      ctx.fillRect(0, 0, WIDTH, HEIGHT);
     }
 
     ctx.restore();
