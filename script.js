@@ -41,6 +41,7 @@
       maxEntities: 5,
       speedScale: 0.6,
       allowHazards: false,
+      hazardChance: 0,
       patterns: ["circular", "random"],
       hint: "Tutorial: Touch glowing fireflies to catch them! Reach 100 pts before time runs out.",
     },
@@ -49,9 +50,10 @@
       name: "Twilight Canopy",
       duration: 90,
       targetScore: 250,
-      maxEntities: 9,
-      speedScale: 0.9,
+      maxEntities: 11,
+      speedScale: 1.05,
       allowHazards: true,
+      hazardChance: 0.26,
       patterns: ["zigzag", "circular", "random", "fast"],
       hint: null,
     },
@@ -257,9 +259,9 @@
     const lvl = getLevelConfig();
     const roll = Math.random();
     let type = "gold";
-    if (roll > 0.91) type = "ruby";
-    else if (lvl.allowHazards && roll > 0.76) type = "moth";
-    else if (roll > 0.55) type = "cyan";
+    if (lvl.allowHazards && roll < (lvl.hazardChance || 0.15)) type = "moth";
+    else if (roll > 0.91) type = "ruby";
+    else if (roll > 0.58) type = "cyan";
 
     const configs = {
       gold: { r: 12, points: 10, color: "#fbbf24", glow: "rgba(251,191,36,0.45)", speed: 65, ttl: 10 },
