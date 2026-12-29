@@ -3,6 +3,7 @@
   const ctx = canvas.getContext("2d");
 
   // HUD & Overlay elements
+  const levelValueEl = document.getElementById("levelValue");
   const scoreValueEl = document.getElementById("scoreValue");
   const comboValueEl = document.getElementById("comboValue");
   const timeValueEl = document.getElementById("timeValue");
@@ -29,17 +30,29 @@
   const endSubtitleEl = document.getElementById("endSubtitle");
 
   const STORAGE_KEY = "go120_firefly_best_score";
-  const GAME_DURATION = 120;
-  const TARGET_SCORE = 200;
   const MAX_LIVES = 3;
+  const LEVELS = [
+    {
+      level: 1,
+      name: "Tutorial Meadow",
+      duration: 60,
+      targetScore: 100,
+      maxEntities: 5,
+      speedScale: 0.6,
+      allowHazards: false,
+      patterns: ["circular", "random"],
+      hint: "Tutorial: Touch glowing fireflies to catch them! Reach 100 pts before time runs out.",
+    },
+  ];
   const WIDTH = canvas.width;
   const HEIGHT = canvas.height;
 
   // Game state
   let state = "start"; // "start" | "playing" | "paused" | "gameover"
+  let currentLevelIndex = 0;
   let score = 0;
   let bestScore = Number(localStorage.getItem(STORAGE_KEY) || 0);
-  let timeLeft = GAME_DURATION;
+  let timeLeft = LEVELS[0].duration;
   let lives = MAX_LIVES;
   let combo = 1;
   let maxCombo = 1;
@@ -130,7 +143,12 @@
     osc.stop(audioCtx.currentTime + duration);
   }
 
+  function getLevelConfig() {
+    return LEVELS[currentLevelIndex] || LEVELS[0];
+  }
+
   function updateHud() {
+    levelValueEl.textContent = getLevelConfig().level;
     scoreValueEl.textContent = score;
     comboValueEl.textContent = `x${combo}`;
     timeValueEl.textContent = Math.max(0, Math.ceil(timeLeft));
@@ -144,8 +162,9 @@
   }
 
   function resetGame() {
+    const lvl = getLevelConfig();
     score = 0;
-    timeLeft = GAME_DURATION;
+    timeLeft = lvl.duration;
     lives = MAX_LIVES;
     combo = 1;
     maxCombo = 1;
@@ -188,7 +207,8 @@
 
   function endGame(reason = "time") {
     state = "gameover";
-    const won = reason === "time" && score >= TARGET_SCORE;
+    const lvl = getLevelConfig();
+    const won = reason === "time" && score >= lvl.targetScore;
     const isNewBest = score > bestScore;
     if (isNewBest) {
       bestScore = score;
@@ -203,8 +223,8 @@
       endEyebrowEl.textContent = won ? "LEVEL COMPLETE" : "TIME'S UP";
       endTitleEl.textContent = won ? "You Win!" : "Try Again!";
       endSubtitleEl.textContent = won
-        ? `You reached the ${TARGET_SCORE}-point goal and lit up the midnight forest!`
-        : `Score at least ${TARGET_SCORE} points before the 120s timer runs out.`;
+        ? `You reached the ${lvl.targetScore}-point goal in ${lvl.name}!`
+        : `Score at least ${lvl.targetScore} points before the ${lvl.duration}s timer runs out.`;
     }
     finalScoreEl.textContent = score;
     finalCaughtEl.textContent = caughtCount;
@@ -215,11 +235,12 @@
   }
 
   function spawnEntity() {
+    const lvl = getLevelConfig();
     const roll = Math.random();
     let type = "gold";
     if (roll > 0.91) type = "ruby";
-    else if (roll > 0.76) type = "moth";
-    else if (roll > 0.52) type = "cyan";
+    else if (lvl.allowHazards && roll > 0.76) type = "moth";
+    else if (roll > 0.55) type = "cyan";
 
     const configs = {
       gold: { r: 12, points: 10, color: "#fbbf24", glow: "rgba(251,191,36,0.45)", speed: 65, ttl: 10 },
@@ -230,14 +251,14 @@
 
     const cfg = configs[type];
     const heading = Math.random() * Math.PI * 2;
-    const patterns = ["zigzag", "circular", "random", "fast"];
+    const patterns = lvl.patterns;
     const pattern = patterns[Math.floor(Math.random() * patterns.length)];
     entities.push({
       type,
       x: 48 + Math.random() * (WIDTH - 96),
       y: 48 + Math.random() * (HEIGHT - 120),
       heading,
-      baseSpeed: cfg.speed,
+      baseSpeed: cfg.speed * lvl.speedScale,
       pattern,
       patternTimer: 3 + Math.random() * 3,
       turnRate: (Math.random() - 0.5) * 2.4,
@@ -363,9 +384,9 @@
     player.bobPhase += dt * (4 + Math.hypot(player.vx, player.vy) * 0.015);
 
     // Spawn fireflies
+    const lvl = getLevelConfig();
     spawnTimer += dt;
-    const targetCount = Math.min(14, 6 + Math.floor((GAME_DURATION - timeLeft) / 15));
-    if (spawnTimer >= 0.65 && entities.length < targetCount) {
+    if (spawnTimer >= 0.65 && entities.length < lvl.maxEntities) {
       spawnTimer = 0;
       spawnEntity();
     }
@@ -381,7 +402,7 @@
       e.wobble += dt * 4.5;
       e.patternTimer -= dt;
       if (e.patternTimer <= 0) {
-        const patterns = ["zigzag", "circular", "random", "fast"];
+        const patterns = getLevelConfig().patterns;
         e.pattern = patterns[Math.floor(Math.random() * patterns.length)];
         e.patternTimer = 3 + Math.random() * 3;
       }
@@ -602,7 +623,18 @@
         ctx.fill();
       }
 
-      ctx.restore();
+      // Tutorial hint banner for Level 1
+    const lvl = getLevelConfig();
+    if (state === "playing" && lvl.hint) {
+      ctx.fillStyle = "rgba(15, 23, 42, 0.72)";
+      ctx.fillRect(WIDTH / 2 - 280, 14, 560, 28);
+      ctx.font = "600 13px Segoe UI, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#bae6fd";
+      ctx.fillText(lvl.hint, WIDTH / 2, 33);
+    }
+
+    ctx.restore();
     }
 
     // Particles
@@ -692,6 +724,17 @@
     ctx.beginPath();
     ctx.ellipse(-10 * player.facing, -4, 12, 6, 0, 0, Math.PI * 2);
     ctx.fill();
+    // Tutorial hint banner for Level 1
+    const lvl = getLevelConfig();
+    if (state === "playing" && lvl.hint) {
+      ctx.fillStyle = "rgba(15, 23, 42, 0.72)";
+      ctx.fillRect(WIDTH / 2 - 280, 14, 560, 28);
+      ctx.font = "600 13px Segoe UI, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#bae6fd";
+      ctx.fillText(lvl.hint, WIDTH / 2, 33);
+    }
+
     ctx.restore();
 
     // Cloak / body
@@ -722,7 +765,29 @@
     ctx.arc(0, 0, player.radius * swingScale, 0, Math.PI * 2);
     ctx.stroke();
 
+    // Tutorial hint banner for Level 1
+    const lvl = getLevelConfig();
+    if (state === "playing" && lvl.hint) {
+      ctx.fillStyle = "rgba(15, 23, 42, 0.72)";
+      ctx.fillRect(WIDTH / 2 - 280, 14, 560, 28);
+      ctx.font = "600 13px Segoe UI, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#bae6fd";
+      ctx.fillText(lvl.hint, WIDTH / 2, 33);
+    }
+
     ctx.restore();
+
+    // Tutorial hint banner for Level 1
+    const lvl = getLevelConfig();
+    if (state === "playing" && lvl.hint) {
+      ctx.fillStyle = "rgba(15, 23, 42, 0.72)";
+      ctx.fillRect(WIDTH / 2 - 280, 14, 560, 28);
+      ctx.font = "600 13px Segoe UI, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#bae6fd";
+      ctx.fillText(lvl.hint, WIDTH / 2, 33);
+    }
 
     ctx.restore();
   }
