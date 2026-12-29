@@ -1,0 +1,479 @@
+(() => {
+  const canvas = document.getElementById("gameCanvas");
+  const ctx = canvas.getContext("2d");
+
+  // HUD & Overlay elements
+  const scoreValueEl = document.getElementById("scoreValue");
+  const comboValueEl = document.getElementById("comboValue");
+  const timeValueEl = document.getElementById("timeValue");
+  const bestValueEl = document.getElementById("bestValue");
+
+  const startOverlay = document.getElementById("startOverlay");
+  const pauseOverlay = document.getElementById("pauseOverlay");
+  const gameOverOverlay = document.getElementById("gameOverOverlay");
+
+  const startBtn = document.getElementById("startBtn");
+  const pauseBtn = document.getElementById("pauseBtn");
+  const muteBtn = document.getElementById("muteBtn");
+  const resumeBtn = document.getElementById("resumeBtn");
+  const restartFromPauseBtn = document.getElementById("restartFromPauseBtn");
+  const playAgainBtn = document.getElementById("playAgainBtn");
+
+  const finalScoreEl = document.getElementById("finalScore");
+  const finalCaughtEl = document.getElementById("finalCaught");
+  const finalComboEl = document.getElementById("finalCombo");
+  const newBestBadge = document.getElementById("newBestBadge");
+
+  const STORAGE_KEY = "go120_firefly_best_score";
+  const GAME_DURATION = 120;
+  const WIDTH = canvas.width;
+  const HEIGHT = canvas.height;
+
+  // Game state
+  let state = "start"; // "start" | "playing" | "paused" | "gameover"
+  let score = 0;
+  let bestScore = Number(localStorage.getItem(STORAGE_KEY) || 0);
+  let timeLeft = GAME_DURATION;
+  let combo = 1;
+  let maxCombo = 1;
+  let caughtCount = 0;
+  let muted = false;
+  let lastTimestamp = 0;
+  let spawnTimer = 0;
+  let shakeTimer = 0;
+
+  // Player net
+  const net = {
+    x: WIDTH / 2,
+    y: HEIGHT / 2,
+    radius: 34,
+    swingTimer: 0,
+    speed: 440,
+  };
+
+  const keys = new Set();
+  const entities = [];
+  const particles = [];
+  const popups = [];
+  const stars = Array.from({ length: 70 }, () => ({
+    x: Math.random() * WIDTH,
+    y: Math.random() * (HEIGHT * 0.72),
+    r: Math.random() * 1.6 + 0.4,
+    phase: Math.random() * Math.PI * 2,
+  }));
+
+  const grassBlades = Array.from({ length: 90 }, (_, i) => ({
+    x: (i / 90) * WIDTH + (Math.random() * 10 - 5),
+    h: 28 + Math.random() * 44,
+    phase: Math.random() * Math.PI * 2,
+  }));
+
+  // Web Audio API synth for zero-dependency arcade SFX
+  let audioCtx = null;
+  function playTone(freq, duration, type = "sine", volume = 0.12) {
+    if (muted) return;
+    if (!audioCtx) {
+      const AudioContext = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContext) return;
+      audioCtx = new AudioContext();
+    }
+    if (audioCtx.state === "suspended") {
+      audioCtx.resume();
+    }
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+    gain.gain.setValueAtTime(volume, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start();
+    osc.stop(audioCtx.currentTime + duration);
+  }
+
+  function updateHud() {
+    scoreValueEl.textContent = score;
+    comboValueEl.textContent = `x${combo}`;
+    timeValueEl.textContent = Math.max(0, Math.ceil(timeLeft));
+    bestValueEl.textContent = bestScore;
+  }
+
+  function showOverlay(target) {
+    [startOverlay, pauseOverlay, gameOverOverlay].forEach((el) => el.classList.remove("active"));
+    if (target) target.classList.add("active");
+  }
+
+  function resetGame() {
+    score = 0;
+    timeLeft = GAME_DURATION;
+    combo = 1;
+    maxCombo = 1;
+    caughtCount = 0;
+    spawnTimer = 0;
+    shakeTimer = 0;
+    entities.length = 0;
+    particles.length = 0;
+    popups.length = 0;
+    net.x = WIDTH / 2;
+    net.y = HEIGHT / 2;
+    net.swingTimer = 0;
+
+    for (let i = 0; i < 6; i++) {
+      spawnEntity();
+    }
+    updateHud();
+  }
+
+  function startGame() {
+    resetGame();
+    state = "playing";
+    showOverlay(null);
+    lastTimestamp = performance.now();
+  }
+
+  function togglePause() {
+    if (state === "playing") {
+      state = "paused";
+      showOverlay(pauseOverlay);
+    } else if (state === "paused") {
+      state = "playing";
+      showOverlay(null);
+      lastTimestamp = performance.now();
+    }
+  }
+
+  function endGame() {
+    state = "gameover";
+    const isNewBest = score > bestScore;
+    if (isNewBest) {
+      bestScore = score;
+      localStorage.setItem(STORAGE_KEY, String(bestScore));
+    }
+    updateHud();
+    finalScoreEl.textContent = score;
+    finalCaughtEl.textContent = caughtCount;
+    finalComboEl.textContent = `x${maxCombo}`;
+    newBestBadge.classList.toggle("hidden", !isNewBest);
+    showOverlay(gameOverOverlay);
+    playTone(523.25, 0.25, "triangle", 0.14);
+  }
+
+  function spawnEntity() {
+    const roll = Math.random();
+    let type = "gold";
+    if (roll > 0.91) type = "ruby";
+    else if (roll > 0.76) type = "moth";
+    else if (roll > 0.52) type = "cyan";
+
+    const configs = {
+      gold: { r: 12, points: 10, color: "#fbbf24", glow: "rgba(251,191,36,0.45)", speed: 65, ttl: 10 },
+      cyan: { r: 11, points: 25, color: "#38bdf8", glow: "rgba(56,189,248,0.5)", speed: 125, ttl: 8 },
+      ruby: { r: 10, points: 50, color: "#fb7185", glow: "rgba(251,113,133,0.55)", speed: 155, ttl: 5.5 },
+      moth: { r: 14, points: -15, color: "#9333ea", glow: "rgba(147,51,234,0.4)", speed: 95, ttl: 9 },
+    };
+
+    const cfg = configs[type];
+    const angle = Math.random() * Math.PI * 2;
+    entities.push({
+      type,
+      x: 40 + Math.random() * (WIDTH - 80),
+      y: 40 + Math.random() * (HEIGHT - 120),
+      vx: Math.cos(angle) * cfg.speed,
+      vy: Math.sin(angle) * cfg.speed,
+      r: cfg.r,
+      points: cfg.points,
+      color: cfg.color,
+      glow: cfg.glow,
+      ttl: cfg.ttl,
+      wobble: Math.random() * Math.PI * 2,
+    });
+  }
+
+  function emitParticles(x, y, color, count = 14) {
+    for (let i = 0; i < count; i++) {
+      const angle = Math.random() * Math.PI * 2;
+      const speed = 40 + Math.random() * 140;
+      particles.push({
+        x,
+        y,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        r: 2 + Math.random() * 2.5,
+        color,
+        life: 0.45 + Math.random() * 0.25,
+        maxLife: 0.7,
+      });
+    }
+  }
+
+  function addPopup(x, y, text, color) {
+    popups.push({ x, y, text, color, life: 0.85 });
+  }
+
+  function triggerCatch() {
+    if (state !== "playing") return;
+    net.swingTimer = 0.16;
+
+    let hitSomething = false;
+    for (let i = entities.length - 1; i >= 0; i--) {
+      const e = entities[i];
+      const dx = e.x - net.x;
+      const dy = e.y - net.y;
+      const dist = Math.hypot(dx, dy);
+
+      if (dist <= net.radius + e.r) {
+        hitSomething = true;
+        entities.splice(i, 1);
+
+        if (e.type === "moth") {
+          score = Math.max(0, score + e.points);
+          combo = 1;
+          shakeTimer = 0.22;
+          emitParticles(e.x, e.y, "#a855f7", 18);
+          addPopup(e.x, e.y - 10, `${e.points} MOTH!`, "#f472b6");
+          playTone(130, 0.2, "sawtooth", 0.12);
+        } else {
+          const gained = e.points * combo;
+          score += gained;
+          caughtCount += 1;
+          combo = Math.min(8, combo + 1);
+          maxCombo = Math.max(maxCombo, combo);
+          emitParticles(e.x, e.y, e.color, 16);
+          addPopup(e.x, e.y - 10, `+${gained}${combo > 2 ? ` x${combo}` : ""}`, e.color);
+          playTone(420 + combo * 55, 0.12, "sine", 0.12);
+        }
+      }
+    }
+
+    if (!hitSomething) {
+      combo = 1;
+      playTone(220, 0.05, "triangle", 0.04);
+    }
+    updateHud();
+  }
+
+  function update(dt, now) {
+    if (state !== "playing") return;
+
+    timeLeft -= dt;
+    if (timeLeft <= 0) {
+      timeLeft = 0;
+      endGame();
+      return;
+    }
+
+    if (shakeTimer > 0) shakeTimer = Math.max(0, shakeTimer - dt);
+    if (net.swingTimer > 0) net.swingTimer = Math.max(0, net.swingTimer - dt);
+
+    // Keyboard movement
+    let moveX = 0;
+    let moveY = 0;
+    if (keys.has("ArrowLeft") || keys.has("KeyA")) moveX -= 1;
+    if (keys.has("ArrowRight") || keys.has("KeyD")) moveX += 1;
+    if (keys.has("ArrowUp") || keys.has("KeyW")) moveY -= 1;
+    if (keys.has("ArrowDown") || keys.has("KeyS")) moveY += 1;
+
+    if (moveX !== 0 || moveY !== 0) {
+      const len = Math.hypot(moveX, moveY);
+      net.x = Math.max(net.radius, Math.min(WIDTH - net.radius, net.x + (moveX / len) * net.speed * dt));
+      net.y = Math.max(net.radius, Math.min(HEIGHT - net.radius, net.y + (moveY / len) * net.speed * dt));
+    }
+
+    // Spawn fireflies
+    spawnTimer += dt;
+    const targetCount = Math.min(14, 6 + Math.floor((GAME_DURATION - timeLeft) / 15));
+    if (spawnTimer >= 0.65 && entities.length < targetCount) {
+      spawnTimer = 0;
+      spawnEntity();
+    }
+
+    // Update entities
+    for (let i = entities.length - 1; i >= 0; i--) {
+      const e = entities[i];
+      e.ttl -= dt;
+      if (e.ttl <= 0) {
+        entities.splice(i, 1);
+        continue;
+      }
+      e.wobble += dt * 4;
+      e.x += (e.vx + Math.sin(e.wobble) * 28) * dt;
+      e.y += (e.vy + Math.cos(e.wobble) * 22) * dt;
+
+      if (e.x < 24 || e.x > WIDTH - 24) e.vx *= -1;
+      if (e.y < 24 || e.y > HEIGHT - 70) e.vy *= -1;
+      e.x = Math.max(24, Math.min(WIDTH - 24, e.x));
+      e.y = Math.max(24, Math.min(HEIGHT - 70, e.y));
+    }
+
+    // Update particles
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.life -= dt;
+      if (p.life <= 0) {
+        particles.splice(i, 1);
+        continue;
+      }
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+    }
+
+    // Update popups
+    for (let i = popups.length - 1; i >= 0; i--) {
+      const pop = popups[i];
+      pop.life -= dt;
+      pop.y -= 36 * dt;
+      if (pop.life <= 0) popups.splice(i, 1);
+    }
+
+    updateHud();
+  }
+
+  function draw(now) {
+    ctx.save();
+    if (shakeTimer > 0) {
+      const mag = 6 * (shakeTimer / 0.22);
+      ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
+    }
+
+    // Night sky gradient
+    const sky = ctx.createLinearGradient(0, 0, 0, HEIGHT);
+    sky.addColorStop(0, "#050917");
+    sky.addColorStop(0.65, "#0d1b38");
+    sky.addColorStop(1, "#07131e");
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, WIDTH, HEIGHT);
+
+    // Twinkling stars
+    const t = now * 0.001;
+    for (const s of stars) {
+      const alpha = 0.35 + 0.55 * Math.sin(t * 2 + s.phase);
+      ctx.fillStyle = `rgba(226, 232, 240, ${alpha.toFixed(2)})`;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Entities
+    for (const e of entities) {
+      const pulse = 1 + 0.14 * Math.sin(t * 6 + e.wobble);
+      ctx.fillStyle = e.glow;
+      ctx.beginPath();
+      ctx.arc(e.x, e.y, e.r * 2.1 * pulse, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = e.color;
+      ctx.beginPath();
+      ctx.arc(e.x, e.y, e.r * 0.75, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Particles
+    for (const p of particles) {
+      ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // Meadow grass silhouette
+    ctx.fillStyle = "#030b12";
+    ctx.fillRect(0, HEIGHT - 26, WIDTH, 26);
+    ctx.strokeStyle = "#061923";
+    ctx.lineWidth = 3;
+    for (const g of grassBlades) {
+      const sway = Math.sin(t * 1.6 + g.phase) * 6;
+      ctx.beginPath();
+      ctx.moveTo(g.x, HEIGHT);
+      ctx.quadraticCurveTo(g.x + sway * 0.5, HEIGHT - g.h * 0.5, g.x + sway, HEIGHT - g.h);
+      ctx.stroke();
+    }
+
+    // Floating score popups
+    ctx.font = "bold 16px Segoe UI, sans-serif";
+    ctx.textAlign = "center";
+    for (const pop of popups) {
+      ctx.globalAlpha = Math.min(1, pop.life * 1.4);
+      ctx.fillStyle = pop.color;
+      ctx.fillText(pop.text, pop.x, pop.y);
+    }
+    ctx.globalAlpha = 1;
+
+    // Player net cursor
+    const swingScale = net.swingTimer > 0 ? 1.22 : 1;
+    ctx.strokeStyle = net.swingTimer > 0 ? "#fde047" : "#7dd3fc";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(net.x, net.y, net.radius * swingScale, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.fillStyle = "rgba(125, 211, 252, 0.12)";
+    ctx.beginPath();
+    ctx.arc(net.x, net.y, net.radius * swingScale, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  function loop(now) {
+    const dt = Math.min(0.05, (now - lastTimestamp) / 1000);
+    lastTimestamp = now;
+    update(dt, now);
+    draw(now);
+    requestAnimationFrame(loop);
+  }
+
+  function setPointerPos(clientX, clientY) {
+    const rect = canvas.getBoundingClientRect();
+    net.x = ((clientX - rect.left) / rect.width) * WIDTH;
+    net.y = ((clientY - rect.top) / rect.height) * HEIGHT;
+  }
+
+  // Event listeners
+  canvas.addEventListener("mousemove", (e) => setPointerPos(e.clientX, e.clientY));
+  canvas.addEventListener("mousedown", (e) => {
+    setPointerPos(e.clientX, e.clientY);
+    triggerCatch();
+  });
+  canvas.addEventListener(
+    "touchstart",
+    (e) => {
+      e.preventDefault();
+      const touch = e.touches[0];
+      setPointerPos(touch.clientX, touch.clientY);
+      triggerCatch();
+    },
+    { passive: false }
+  );
+
+  window.addEventListener("keydown", (e) => {
+    keys.add(e.code);
+    if (e.code === "Space") {
+      e.preventDefault();
+      triggerCatch();
+    } else if (e.code === "KeyP" || e.code === "Escape") {
+      togglePause();
+    } else if (e.code === "KeyM") {
+      muted = !muted;
+      muteBtn.textContent = `Sound: ${muted ? "OFF" : "ON"}`;
+    }
+  });
+  window.addEventListener("keyup", (e) => keys.delete(e.code));
+
+  startBtn.addEventListener("click", startGame);
+  playAgainBtn.addEventListener("click", startGame);
+  resumeBtn.addEventListener("click", togglePause);
+  restartFromPauseBtn.addEventListener("click", startGame);
+  pauseBtn.addEventListener("click", togglePause);
+  muteBtn.addEventListener("click", () => {
+    muted = !muted;
+    muteBtn.textContent = `Sound: ${muted ? "OFF" : "ON"}`;
+  });
+
+  // Initial render
+  updateHud();
+  lastTimestamp = performance.now();
+  requestAnimationFrame(loop);
+})();

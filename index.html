@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GO120 Firefly Catch</title>
+  <link rel="icon" type="image/svg+xml" href="assets/firefly-icon.svg" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="game-shell">
+    <header class="hud">
+      <div class="hud-brand">
+        <img src="assets/firefly-icon.svg" alt="Firefly" class="brand-icon" />
+        <span class="brand-title">GO120 <span class="accent">FIREFLY CATCH</span></span>
+      </div>
+
+      <div class="hud-stats">
+        <div class="stat-pill">
+          <span class="stat-label">SCORE</span>
+          <span id="scoreValue" class="stat-value">0</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">COMBO</span>
+          <span id="comboValue" class="stat-value combo">x1</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">TIME</span>
+          <span id="timeValue" class="stat-value">120</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">BEST</span>
+          <span id="bestValue" class="stat-value">0</span>
+        </div>
+      </div>
+
+      <div class="hud-actions">
+        <button id="pauseBtn" class="icon-btn" type="button" title="Pause (P)">Pause</button>
+        <button id="muteBtn" class="icon-btn" type="button" title="Toggle Sound (M)">Sound: ON</button>
+      </div>
+    </header>
+
+    <main class="stage-wrap">
+      <canvas id="gameCanvas" width="960" height="600" aria-label="GO120 Firefly Catch Game"></canvas>
+
+      <section id="startOverlay" class="overlay active">
+        <div class="overlay-card">
+          <p class="eyebrow">2D ARCADE CHALLENGE</p>
+          <h1>GO120 Firefly Catch</h1>
+          <p class="subtitle">
+            Catch glowing fireflies before the 120-second night ends. Build combos, grab rare ruby fireflies, and dodge shadow moths!
+          </p>
+          <div class="legend">
+            <div class="legend-item"><span class="dot gold"></span>Gold (+10)</div>
+            <div class="legend-item"><span class="dot cyan"></span>Electric (+25)</div>
+            <div class="legend-item"><span class="dot ruby"></span>Ruby (+50)</div>
+            <div class="legend-item"><span class="dot moth"></span>Shadow Moth (-15)</div>
+          </div>
+          <p class="controls-hint">
+            Move with <strong>Mouse / Touch</strong> or <strong>WASD / Arrows</strong> &bull; Catch with <strong>Click / Tap / Space</strong>
+          </p>
+          <button id="startBtn" class="primary-btn" type="button">Start 120s Run</button>
+        </div>
+      </section>
+
+      <section id="pauseOverlay" class="overlay">
+        <div class="overlay-card compact">
+          <h2>Paused</h2>
+          <p class="subtitle">Take a breather in the twilight meadow.</p>
+          <div class="btn-row">
+            <button id="resumeBtn" class="primary-btn" type="button">Resume</button>
+            <button id="restartFromPauseBtn" class="secondary-btn" type="button">Restart</button>
+          </div>
+        </div>
+      </section>
+
+      <section id="gameOverOverlay" class="overlay">
+        <div class="overlay-card">
+          <p class="eyebrow">NIGHT COMPLETE</p>
+          <h2>Time's Up!</h2>
+          <div class="final-grid">
+            <div class="final-stat">
+              <span class="stat-label">FINAL SCORE</span>
+              <span id="finalScore" class="final-num">0</span>
+            </div>
+            <div class="final-stat">
+              <span class="stat-label">CAUGHT</span>
+              <span id="finalCaught" class="final-num">0</span>
+            </div>
+            <div class="final-stat">
+              <span class="stat-label">MAX COMBO</span>
+              <span id="finalCombo" class="final-num">x1</span>
+            </div>
+          </div>
+          <p id="newBestBadge" class="new-best hidden">NEW HIGH SCORE!</p>
+          <button id="playAgainBtn" class="primary-btn" type="button">Play Again</button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
