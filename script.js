@@ -350,6 +350,20 @@
       if (e.y < 24 || e.y > HEIGHT - 70) e.vy *= -1;
       e.x = Math.max(24, Math.min(WIDTH - 24, e.x));
       e.y = Math.max(24, Math.min(HEIGHT - 70, e.y));
+
+      // Ambient glowing particle trail for fireflies
+      if (e.type !== "moth" && Math.random() < dt * 10) {
+        particles.push({
+          x: e.x + (Math.random() - 0.5) * 6,
+          y: e.y + (Math.random() - 0.5) * 6,
+          vx: (Math.random() - 0.5) * 18,
+          vy: -10 - Math.random() * 18,
+          r: 1.2 + Math.random() * 1.4,
+          color: e.color,
+          life: 0.35 + Math.random() * 0.2,
+          maxLife: 0.55,
+        });
+      }
     }
 
     // Update particles
@@ -460,18 +474,57 @@
       ctx.fill();
     }
 
-    // Entities
+    // Entities (Glowing Fireflies & Shadow Moths)
     for (const e of entities) {
-      const pulse = 1 + 0.14 * Math.sin(t * 6 + e.wobble);
-      ctx.fillStyle = e.glow;
+      const pulse = 1 + 0.16 * Math.sin(t * 7 + e.wobble);
+      const wingFlap = Math.sin(t * 28 + e.wobble) * 0.55;
+
+      ctx.save();
+      ctx.translate(e.x, e.y);
+
+      // Outer radial glow
+      const halo = ctx.createRadialGradient(0, 0, 2, 0, 0, e.r * 2.6 * pulse);
+      halo.addColorStop(0, e.glow);
+      halo.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.fillStyle = halo;
       ctx.beginPath();
-      ctx.arc(e.x, e.y, e.r * 2.1 * pulse, 0, Math.PI * 2);
+      ctx.arc(0, 0, e.r * 2.6 * pulse, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.fillStyle = e.color;
-      ctx.beginPath();
-      ctx.arc(e.x, e.y, e.r * 0.75, 0, Math.PI * 2);
-      ctx.fill();
+      if (e.type === "moth") {
+        // Distinct dark-violet Shadow Moth
+        ctx.fillStyle = "rgba(147, 51, 234, 0.78)";
+        ctx.beginPath();
+        ctx.ellipse(-7, -2, 9, 5, -0.4 + wingFlap * 0.5, 0, Math.PI * 2);
+        ctx.ellipse(7, -2, 9, 5, 0.4 - wingFlap * 0.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = "#3b0764";
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 4, 9, 0, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        // Animated translucent firefly wings
+        ctx.fillStyle = "rgba(224, 242, 254, 0.72)";
+        ctx.beginPath();
+        ctx.ellipse(-6, -4, 7.5, 3.6, -0.5 + wingFlap, 0, Math.PI * 2);
+        ctx.ellipse(6, -4, 7.5, 3.6, 0.5 - wingFlap, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Glowing firefly body
+        ctx.fillStyle = e.color;
+        ctx.beginPath();
+        ctx.arc(0, 0, e.r * 0.72, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Bright white-hot core for high contrast against night sky
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.arc(0, 0, e.r * 0.34, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.restore();
     }
 
     // Particles
