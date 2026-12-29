@@ -21,6 +21,7 @@
   const restartFromPauseBtn = document.getElementById("restartFromPauseBtn");
   const playAgainBtn = document.getElementById("playAgainBtn");
   const nextLevelBtn = document.getElementById("nextLevelBtn");
+  const levelSelectEl = document.getElementById("levelSelect");
 
   const finalScoreEl = document.getElementById("finalScore");
   const finalCaughtEl = document.getElementById("finalCaught");
@@ -31,6 +32,7 @@
   const endSubtitleEl = document.getElementById("endSubtitle");
 
   const STORAGE_KEY = "go120_firefly_best_score";
+  const UNLOCKED_KEY = "go120_firefly_unlocked_level";
   const MAX_LIVES = 3;
   const LEVELS = [
     {
@@ -111,6 +113,10 @@
   // Game state
   let state = "start"; // "start" | "playing" | "paused" | "gameover"
   let currentLevelIndex = 0;
+  let unlockedLevelIndex = Math.min(
+    LEVELS.length - 1,
+    Math.max(0, Number(localStorage.getItem(UNLOCKED_KEY) || 0))
+  );
   let score = 0;
   let bestScore = Number(localStorage.getItem(STORAGE_KEY) || 0);
   let timeLeft = LEVELS[0].duration;
@@ -209,6 +215,24 @@
     return LEVELS[currentLevelIndex] || LEVELS[0];
   }
 
+  function renderLevelSelect() {
+    if (!levelSelectEl) return;
+    levelSelectEl.innerHTML = "";
+    LEVELS.forEach((lvl, idx) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = `level-btn${idx === currentLevelIndex ? " active" : ""}`;
+      btn.disabled = idx > unlockedLevelIndex;
+      btn.textContent = idx <= unlockedLevelIndex ? `Lv ${lvl.level}` : `Lv ${lvl.level} 🔒`;
+      btn.title = `${lvl.name} (Goal: ${lvl.targetScore})`;
+      btn.addEventListener("click", () => {
+        currentLevelIndex = idx;
+        renderLevelSelect();
+      });
+      levelSelectEl.appendChild(btn);
+    });
+  }
+
   function updateHud() {
     levelValueEl.textContent = getLevelConfig().level;
     scoreValueEl.textContent = score;
@@ -294,6 +318,11 @@
     newBestBadge.classList.toggle("hidden", !isNewBest);
 
     const hasNextLevel = won && currentLevelIndex + 1 < LEVELS.length;
+    if (hasNextLevel && currentLevelIndex + 1 > unlockedLevelIndex) {
+      unlockedLevelIndex = currentLevelIndex + 1;
+      localStorage.setItem(UNLOCKED_KEY, String(unlockedLevelIndex));
+      renderLevelSelect();
+    }
     nextLevelBtn.classList.toggle("hidden", !hasNextLevel);
     playAgainBtn.textContent = won && !hasNextLevel ? "Play Again" : "Retry Level";
     playAgainBtn.classList.toggle("primary-btn", !hasNextLevel);
@@ -941,7 +970,6 @@
   window.addEventListener("keyup", (e) => keys.delete(e.code));
 
   startBtn.addEventListener("click", () => {
-    currentLevelIndex = 0;
     startGame();
   });
   nextLevelBtn.addEventListener("click", () => {
@@ -965,6 +993,7 @@
   });
 
   // Initial render
+  renderLevelSelect();
   updateHud();
   lastTimestamp = performance.now();
   requestAnimationFrame(loop);
