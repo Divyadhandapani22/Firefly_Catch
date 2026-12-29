@@ -6,6 +6,7 @@
   const scoreValueEl = document.getElementById("scoreValue");
   const comboValueEl = document.getElementById("comboValue");
   const timeValueEl = document.getElementById("timeValue");
+  const livesValueEl = document.getElementById("livesValue");
   const bestValueEl = document.getElementById("bestValue");
 
   const startOverlay = document.getElementById("startOverlay");
@@ -30,6 +31,7 @@
   const STORAGE_KEY = "go120_firefly_best_score";
   const GAME_DURATION = 120;
   const TARGET_SCORE = 200;
+  const MAX_LIVES = 3;
   const WIDTH = canvas.width;
   const HEIGHT = canvas.height;
 
@@ -38,6 +40,7 @@
   let score = 0;
   let bestScore = Number(localStorage.getItem(STORAGE_KEY) || 0);
   let timeLeft = GAME_DURATION;
+  let lives = MAX_LIVES;
   let combo = 1;
   let maxCombo = 1;
   let caughtCount = 0;
@@ -131,6 +134,7 @@
     scoreValueEl.textContent = score;
     comboValueEl.textContent = `x${combo}`;
     timeValueEl.textContent = Math.max(0, Math.ceil(timeLeft));
+    livesValueEl.textContent = lives;
     bestValueEl.textContent = bestScore;
   }
 
@@ -142,6 +146,7 @@
   function resetGame() {
     score = 0;
     timeLeft = GAME_DURATION;
+    lives = MAX_LIVES;
     combo = 1;
     maxCombo = 1;
     caughtCount = 0;
@@ -181,20 +186,26 @@
     }
   }
 
-  function endGame() {
+  function endGame(reason = "time") {
     state = "gameover";
-    const won = score >= TARGET_SCORE;
+    const won = reason === "time" && score >= TARGET_SCORE;
     const isNewBest = score > bestScore;
     if (isNewBest) {
       bestScore = score;
       localStorage.setItem(STORAGE_KEY, String(bestScore));
     }
     updateHud();
-    endEyebrowEl.textContent = won ? "LEVEL COMPLETE" : "TIME'S UP";
-    endTitleEl.textContent = won ? "You Win!" : "Try Again!";
-    endSubtitleEl.textContent = won
-      ? `You reached the ${TARGET_SCORE}-point goal and lit up the midnight forest!`
-      : `Score at least ${TARGET_SCORE} points before the 120s timer runs out.`;
+    if (reason === "lives") {
+      endEyebrowEl.textContent = "OUT OF LIVES";
+      endTitleEl.textContent = "Game Over!";
+      endSubtitleEl.textContent = "You lost all 3 lives to Shadow Moths.";
+    } else {
+      endEyebrowEl.textContent = won ? "LEVEL COMPLETE" : "TIME'S UP";
+      endTitleEl.textContent = won ? "You Win!" : "Try Again!";
+      endSubtitleEl.textContent = won
+        ? `You reached the ${TARGET_SCORE}-point goal and lit up the midnight forest!`
+        : `Score at least ${TARGET_SCORE} points before the 120s timer runs out.`;
+    }
     finalScoreEl.textContent = score;
     finalCaughtEl.textContent = caughtCount;
     finalComboEl.textContent = `x${maxCombo}`;
@@ -263,11 +274,17 @@
 
     if (e.type === "moth") {
       score = Math.max(0, score + e.points);
+      lives = Math.max(0, lives - 1);
       combo = 1;
       shakeTimer = 0.22;
       emitParticles(e.x, e.y, "#a855f7", 18);
-      addPopup(e.x, e.y - 10, `${e.points} MOTH!`, "#f472b6");
+      addPopup(e.x, e.y - 10, `-1 LIFE!`, "#f472b6");
       playTone(130, 0.2, "sawtooth", 0.12);
+      if (lives <= 0) {
+        updateHud();
+        endGame("lives");
+        return;
+      }
     } else {
       const gained = e.points * combo;
       score += gained;
