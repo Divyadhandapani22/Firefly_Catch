@@ -88,6 +88,22 @@
       patterns: ["vortex", "zigzag", "fast", "random"],
       hint: null,
     },
+    {
+      level: 5,
+      name: "Eclipse Finale",
+      duration: 120,
+      targetScore: 1000,
+      maxEntities: 24,
+      speedScale: 1.85,
+      hazardSpeedScale: 1.45,
+      allowHazards: true,
+      hazardChance: 0.48,
+      spawnInterval: 0.25,
+      patternMin: 0.5,
+      patternMax: 1.2,
+      patterns: ["vortex", "zigzag", "fast", "random", "circular"],
+      hint: null,
+    },
   ];
   const WIDTH = canvas.width;
   const HEIGHT = canvas.height;
