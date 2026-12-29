@@ -265,7 +265,7 @@
       gold: { r: 12, points: 10, color: "#fbbf24", glow: "rgba(251,191,36,0.45)", speed: 65, ttl: 10 },
       cyan: { r: 11, points: 25, color: "#38bdf8", glow: "rgba(56,189,248,0.5)", speed: 125, ttl: 8 },
       ruby: { r: 10, points: 50, color: "#fb7185", glow: "rgba(251,113,133,0.55)", speed: 155, ttl: 5.5 },
-      moth: { r: 14, points: -15, color: "#9333ea", glow: "rgba(147,51,234,0.4)", speed: 95, ttl: 9 },
+      moth: { r: 14, points: -15, color: "#ef4444", glow: "rgba(239,68,68,0.48)", speed: 105, ttl: 9 },
     };
 
     const cfg = configs[type];
@@ -610,16 +610,16 @@
       ctx.fill();
 
       if (e.type === "moth") {
-        // Distinct dark-violet Shadow Moth
-        ctx.fillStyle = "rgba(147, 51, 234, 0.78)";
+        // Distinct glowing red dangerous hazard
+        ctx.fillStyle = "rgba(239, 68, 68, 0.85)";
         ctx.beginPath();
         ctx.ellipse(-7, -2, 9, 5, -0.4 + wingFlap * 0.5, 0, Math.PI * 2);
         ctx.ellipse(7, -2, 9, 5, 0.4 - wingFlap * 0.5, 0, Math.PI * 2);
         ctx.fill();
 
-        ctx.fillStyle = "#3b0764";
+        ctx.fillStyle = "#991b1b";
         ctx.beginPath();
-        ctx.ellipse(0, 0, 4, 9, 0, 0, Math.PI * 2);
+        ctx.ellipse(0, 0, 4.5, 9, 0, 0, Math.PI * 2);
         ctx.fill();
       } else {
         // Animated translucent firefly wings
