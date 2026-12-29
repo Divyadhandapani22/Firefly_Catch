@@ -42,13 +42,17 @@
   let spawnTimer = 0;
   let shakeTimer = 0;
 
-  // Player net
-  const net = {
+  // Player character
+  const player = {
     x: WIDTH / 2,
     y: HEIGHT / 2,
+    vx: 0,
+    vy: 0,
     radius: 34,
     swingTimer: 0,
-    speed: 440,
+    speed: 420,
+    facing: 1, // 1 = right, -1 = left
+    bobPhase: 0,
   };
 
   const keys = new Set();
@@ -142,9 +146,12 @@
     entities.length = 0;
     particles.length = 0;
     popups.length = 0;
-    net.x = WIDTH / 2;
-    net.y = HEIGHT / 2;
-    net.swingTimer = 0;
+    player.x = WIDTH / 2;
+    player.y = HEIGHT / 2;
+    player.vx = 0;
+    player.vy = 0;
+    player.swingTimer = 0;
+    player.facing = 1;
 
     for (let i = 0; i < 6; i++) {
       spawnEntity();
@@ -240,16 +247,16 @@
 
   function triggerCatch() {
     if (state !== "playing") return;
-    net.swingTimer = 0.16;
+    player.swingTimer = 0.18;
 
     let hitSomething = false;
     for (let i = entities.length - 1; i >= 0; i--) {
       const e = entities[i];
-      const dx = e.x - net.x;
-      const dy = e.y - net.y;
+      const dx = e.x - player.x;
+      const dy = e.y - player.y;
       const dist = Math.hypot(dx, dy);
 
-      if (dist <= net.radius + e.r) {
+      if (dist <= player.radius + e.r) {
         hitSomething = true;
         entities.splice(i, 1);
 
@@ -291,9 +298,9 @@
     }
 
     if (shakeTimer > 0) shakeTimer = Math.max(0, shakeTimer - dt);
-    if (net.swingTimer > 0) net.swingTimer = Math.max(0, net.swingTimer - dt);
+    if (player.swingTimer > 0) player.swingTimer = Math.max(0, player.swingTimer - dt);
 
-    // Keyboard movement
+    // Responsive keyboard movement (WASD + Arrow keys) with smooth acceleration
     let moveX = 0;
     let moveY = 0;
     if (keys.has("ArrowLeft") || keys.has("KeyA")) moveX -= 1;
@@ -303,9 +310,21 @@
 
     if (moveX !== 0 || moveY !== 0) {
       const len = Math.hypot(moveX, moveY);
-      net.x = Math.max(net.radius, Math.min(WIDTH - net.radius, net.x + (moveX / len) * net.speed * dt));
-      net.y = Math.max(net.radius, Math.min(HEIGHT - net.radius, net.y + (moveY / len) * net.speed * dt));
+      const targetVx = (moveX / len) * player.speed;
+      const targetVy = (moveY / len) * player.speed;
+      const accel = Math.min(1, dt * 14);
+      player.vx += (targetVx - player.vx) * accel;
+      player.vy += (targetVy - player.vy) * accel;
+      if (moveX !== 0) player.facing = moveX > 0 ? 1 : -1;
+    } else {
+      const damping = Math.max(0, 1 - dt * 12);
+      player.vx *= damping;
+      player.vy *= damping;
     }
+
+    player.x = Math.max(player.radius, Math.min(WIDTH - player.radius, player.x + player.vx * dt));
+    player.y = Math.max(player.radius, Math.min(HEIGHT - 44, player.y + player.vy * dt));
+    player.bobPhase += dt * (4 + Math.hypot(player.vx, player.vy) * 0.015);
 
     // Spawn fireflies
     spawnTimer += dt;
@@ -515,18 +534,64 @@
     }
     ctx.globalAlpha = 1;
 
-    // Player net cursor
-    const swingScale = net.swingTimer > 0 ? 1.22 : 1;
-    ctx.strokeStyle = net.swingTimer > 0 ? "#fde047" : "#7dd3fc";
-    ctx.lineWidth = 3;
+    // Animated player character (Forest Sprite with glowing net)
+    const bobY = Math.sin(player.bobPhase) * 3.5;
+    const tilt = (player.vx / player.speed) * 0.18;
+    const swingProgress = player.swingTimer > 0 ? 1 - player.swingTimer / 0.18 : 0;
+    const swingScale = player.swingTimer > 0 ? 1 + Math.sin(swingProgress * Math.PI) * 0.25 : 1;
+
+    ctx.save();
+    ctx.translate(player.x, player.y + bobY);
+    ctx.rotate(tilt);
+
+    // Soft character aura
+    const aura = ctx.createRadialGradient(0, 0, 6, 0, 0, 48);
+    aura.addColorStop(0, "rgba(125, 211, 252, 0.22)");
+    aura.addColorStop(1, "rgba(125, 211, 252, 0)");
+    ctx.fillStyle = aura;
     ctx.beginPath();
-    ctx.arc(net.x, net.y, net.radius * swingScale, 0, Math.PI * 2);
+    ctx.arc(0, 0, 48, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Fluttering sprite wings
+    const wingFlap = Math.sin(t * 14) * 0.35;
+    ctx.fillStyle = "rgba(186, 230, 253, 0.55)";
+    ctx.save();
+    ctx.rotate(-0.4 + wingFlap);
+    ctx.beginPath();
+    ctx.ellipse(-10 * player.facing, -4, 12, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // Cloak / body
+    ctx.fillStyle = "#0ea5e9";
+    ctx.beginPath();
+    ctx.moveTo(0, -10);
+    ctx.lineTo(11, 14);
+    ctx.lineTo(-11, 14);
+    ctx.closePath();
+    ctx.fill();
+
+    // Head
+    ctx.fillStyle = "#fde68a";
+    ctx.beginPath();
+    ctx.arc(0, -14, 8, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Eyes
+    ctx.fillStyle = "#0f172a";
+    ctx.beginPath();
+    ctx.arc(3 * player.facing, -15, 1.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Glowing catch net ring
+    ctx.strokeStyle = player.swingTimer > 0 ? "#fde047" : "#7dd3fc";
+    ctx.lineWidth = player.swingTimer > 0 ? 3.5 : 2.5;
+    ctx.beginPath();
+    ctx.arc(0, 0, player.radius * swingScale, 0, Math.PI * 2);
     ctx.stroke();
 
-    ctx.fillStyle = "rgba(125, 211, 252, 0.12)";
-    ctx.beginPath();
-    ctx.arc(net.x, net.y, net.radius * swingScale, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.restore();
 
     ctx.restore();
   }
@@ -541,8 +606,13 @@
 
   function setPointerPos(clientX, clientY) {
     const rect = canvas.getBoundingClientRect();
-    net.x = ((clientX - rect.left) / rect.width) * WIDTH;
-    net.y = ((clientY - rect.top) / rect.height) * HEIGHT;
+    const nextX = ((clientX - rect.left) / rect.width) * WIDTH;
+    const nextY = ((clientY - rect.top) / rect.height) * HEIGHT;
+    if (Math.abs(nextX - player.x) > 1) {
+      player.facing = nextX > player.x ? 1 : -1;
+    }
+    player.x = Math.max(player.radius, Math.min(WIDTH - player.radius, nextX));
+    player.y = Math.max(player.radius, Math.min(HEIGHT - 44, nextY));
   }
 
   // Event listeners
