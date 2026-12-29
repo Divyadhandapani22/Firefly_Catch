@@ -250,7 +250,52 @@ h2 {
 .controls-hint {
   font-size: 0.85rem;
   color: var(--text-muted);
+  margin-bottom: 6px;
+}
+
+.controls-hint:last-child {
+  margin-bottom: 0;
+}
+
+.start-card {
+  border-color: rgba(251, 191, 36, 0.5);
+  box-shadow: 0 0 40px rgba(251, 191, 36, 0.14), 0 18px 40px rgba(0, 0, 0, 0.6);
+}
+
+.start-emblem {
+  width: 56px;
+  height: 56px;
+  margin: 0 auto 10px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle, rgba(251, 191, 36, 0.28), rgba(56, 189, 248, 0.08));
+  box-shadow: 0 0 24px rgba(251, 191, 36, 0.35);
+}
+
+.emblem-icon {
+  width: 36px;
+  height: 36px;
+}
+
+.glow-title {
+  text-shadow: 0 0 18px rgba(251, 191, 36, 0.45), 0 0 36px rgba(56, 189, 248, 0.2);
+}
+
+.instructions-box {
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(125, 211, 252, 0.2);
+  border-radius: 12px;
+  padding: 12px 14px;
   margin-bottom: 20px;
+}
+
+.play-btn {
+  min-width: 180px;
+  font-size: 1.1rem;
+  letter-spacing: 0.05em;
+  box-shadow: 0 0 22px rgba(251, 191, 36, 0.4);
 }
 
 .primary-btn,
