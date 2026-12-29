@@ -127,8 +127,15 @@
   let muted = false;
   let lastTimestamp = 0;
   let spawnTimer = 0;
+  let powerUpTimer = 0;
   let shakeTimer = 0;
   let damageFlashTimer = 0;
+
+  const activeBuffs = {
+    scoreBoost: 0,
+    speedBoost: 0,
+    shield: 0,
+  };
 
   // Player character
   const player = {
@@ -145,6 +152,7 @@
 
   const keys = new Set();
   const entities = [];
+  const powerUps = [];
   const particles = [];
   const popups = [];
   const stars = Array.from({ length: 70 }, () => ({
@@ -256,8 +264,14 @@
     maxCombo = 1;
     caughtCount = 0;
     spawnTimer = 0;
+    powerUpTimer = 4;
     shakeTimer = 0;
+    damageFlashTimer = 0;
+    activeBuffs.scoreBoost = 0;
+    activeBuffs.speedBoost = 0;
+    activeBuffs.shield = 0;
     entities.length = 0;
+    powerUps.length = 0;
     particles.length = 0;
     popups.length = 0;
     player.x = WIDTH / 2;
@@ -396,6 +410,12 @@
     entities.splice(index, 1);
 
     if (e.type === "moth") {
+      if (activeBuffs.shield > 0) {
+        emitParticles(e.x, e.y, "#34d399", 18);
+        addPopup(e.x, e.y - 10, "SHIELDED!", "#34d399");
+        playTone(660, 0.12, "sine", 0.1);
+        return;
+      }
       score = Math.max(0, score + e.points);
       lives = Math.max(0, lives - 1);
       combo = 1;
@@ -410,7 +430,8 @@
         return;
       }
     } else {
-      const gained = e.points * combo;
+      const boostMult = activeBuffs.scoreBoost > 0 ? 2 : 1;
+      const gained = e.points * combo * boostMult;
       score += gained;
       caughtCount += 1;
       combo = Math.min(8, combo + 1);
@@ -456,6 +477,9 @@
     if (shakeTimer > 0) shakeTimer = Math.max(0, shakeTimer - dt);
     if (damageFlashTimer > 0) damageFlashTimer = Math.max(0, damageFlashTimer - dt);
     if (player.swingTimer > 0) player.swingTimer = Math.max(0, player.swingTimer - dt);
+    if (activeBuffs.scoreBoost > 0) activeBuffs.scoreBoost = Math.max(0, activeBuffs.scoreBoost - dt);
+    if (activeBuffs.speedBoost > 0) activeBuffs.speedBoost = Math.max(0, activeBuffs.speedBoost - dt);
+    if (activeBuffs.shield > 0) activeBuffs.shield = Math.max(0, activeBuffs.shield - dt);
 
     // Responsive keyboard movement (WASD + Arrow keys) with smooth acceleration
     let moveX = 0;
@@ -465,10 +489,11 @@
     if (keys.has("ArrowUp") || keys.has("KeyW")) moveY -= 1;
     if (keys.has("ArrowDown") || keys.has("KeyS")) moveY += 1;
 
+    const currentSpeed = player.speed * (activeBuffs.speedBoost > 0 ? 1.45 : 1);
     if (moveX !== 0 || moveY !== 0) {
       const len = Math.hypot(moveX, moveY);
-      const targetVx = (moveX / len) * player.speed;
-      const targetVy = (moveY / len) * player.speed;
+      const targetVx = (moveX / len) * currentSpeed;
+      const targetVy = (moveY / len) * currentSpeed;
       const accel = Math.min(1, dt * 14);
       player.vx += (targetVx - player.vx) * accel;
       player.vy += (targetVy - player.vy) * accel;
@@ -569,6 +594,48 @@
           life: 0.35 + Math.random() * 0.2,
           maxLife: 0.55,
         });
+      }
+    }
+
+    // Spawn bonus power-ups
+    powerUpTimer -= dt;
+    if (powerUpTimer <= 0 && powerUps.length < 2) {
+      powerUpTimer = 11 + Math.random() * 5;
+      const types = lvl.allowHazards ? ["score", "speed", "shield"] : ["score", "speed"];
+      const kind = types[Math.floor(Math.random() * types.length)];
+      powerUps.push({
+        kind,
+        x: 60 + Math.random() * (WIDTH - 120),
+        y: 60 + Math.random() * (HEIGHT - 140),
+        r: 15,
+        ttl: 9,
+        phase: Math.random() * Math.PI * 2,
+      });
+    }
+
+    for (let i = powerUps.length - 1; i >= 0; i--) {
+      const pu = powerUps[i];
+      pu.ttl -= dt;
+      if (pu.ttl <= 0) {
+        powerUps.splice(i, 1);
+        continue;
+      }
+      if (Math.hypot(pu.x - player.x, pu.y - player.y) <= player.radius + pu.r) {
+        powerUps.splice(i, 1);
+        if (pu.kind === "score") {
+          activeBuffs.scoreBoost = 8;
+          emitParticles(pu.x, pu.y, "#fde047", 18);
+          addPopup(pu.x, pu.y - 12, "2X SCORE!", "#fde047");
+        } else if (pu.kind === "speed") {
+          activeBuffs.speedBoost = 7;
+          emitParticles(pu.x, pu.y, "#38bdf8", 18);
+          addPopup(pu.x, pu.y - 12, "SPEED BOOST!", "#38bdf8");
+        } else {
+          activeBuffs.shield = 8;
+          emitParticles(pu.x, pu.y, "#34d399", 18);
+          addPopup(pu.x, pu.y - 12, "SHIELD ON!", "#34d399");
+        }
+        playTone(740, 0.16, "triangle", 0.12);
       }
     }
 
@@ -741,12 +808,56 @@
       ctx.fillText(lvl.hint, WIDTH / 2, 33);
     }
 
+    // Active power-up timers
+    const buffList = [];
+    if (activeBuffs.scoreBoost > 0) buffList.push(`2X SCORE ${Math.ceil(activeBuffs.scoreBoost)}s`);
+    if (activeBuffs.speedBoost > 0) buffList.push(`SPEED ${Math.ceil(activeBuffs.speedBoost)}s`);
+    if (activeBuffs.shield > 0) buffList.push(`SHIELD ${Math.ceil(activeBuffs.shield)}s`);
+    if (buffList.length > 0) {
+      ctx.font = "bold 12px Segoe UI, sans-serif";
+      ctx.textAlign = "right";
+      ctx.fillStyle = "#fde047";
+      ctx.fillText(buffList.join("  |  "), WIDTH - 16, 26);
+    }
+
     if (damageFlashTimer > 0) {
       ctx.fillStyle = `rgba(239, 68, 68, ${(damageFlashTimer / 0.28) * 0.28})`;
       ctx.fillRect(0, 0, WIDTH, HEIGHT);
     }
 
     ctx.restore();
+    }
+
+    // Bonus power-ups
+    for (const pu of powerUps) {
+      const bob = Math.sin(t * 4 + pu.phase) * 4;
+      const colors = {
+        score: { main: "#fde047", glow: "rgba(253, 224, 71, 0.35)", label: "2X" },
+        speed: { main: "#38bdf8", glow: "rgba(56, 189, 248, 0.35)", label: "SPD" },
+        shield: { main: "#34d399", glow: "rgba(52, 211, 153, 0.35)", label: "SHD" },
+      }[pu.kind];
+
+      ctx.save();
+      ctx.translate(pu.x, pu.y + bob);
+      ctx.fillStyle = colors.glow;
+      ctx.beginPath();
+      ctx.arc(0, 0, pu.r * 1.9, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = colors.main;
+      ctx.lineWidth = 2.5;
+      ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
+      ctx.beginPath();
+      ctx.arc(0, 0, pu.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = colors.main;
+      ctx.font = "bold 10px Segoe UI, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(colors.label, 0, 1);
+      ctx.restore();
     }
 
     // Particles
@@ -847,6 +958,18 @@
       ctx.fillText(lvl.hint, WIDTH / 2, 33);
     }
 
+    // Active power-up timers
+    const buffList = [];
+    if (activeBuffs.scoreBoost > 0) buffList.push(`2X SCORE ${Math.ceil(activeBuffs.scoreBoost)}s`);
+    if (activeBuffs.speedBoost > 0) buffList.push(`SPEED ${Math.ceil(activeBuffs.speedBoost)}s`);
+    if (activeBuffs.shield > 0) buffList.push(`SHIELD ${Math.ceil(activeBuffs.shield)}s`);
+    if (buffList.length > 0) {
+      ctx.font = "bold 12px Segoe UI, sans-serif";
+      ctx.textAlign = "right";
+      ctx.fillStyle = "#fde047";
+      ctx.fillText(buffList.join("  |  "), WIDTH - 16, 26);
+    }
+
     if (damageFlashTimer > 0) {
       ctx.fillStyle = `rgba(239, 68, 68, ${(damageFlashTimer / 0.28) * 0.28})`;
       ctx.fillRect(0, 0, WIDTH, HEIGHT);
@@ -882,6 +1005,14 @@
     ctx.arc(0, 0, player.radius * swingScale, 0, Math.PI * 2);
     ctx.stroke();
 
+    if (activeBuffs.shield > 0) {
+      ctx.strokeStyle = "rgba(52, 211, 153, 0.85)";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(0, 0, player.radius + 7, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
     // Tutorial hint banner for Level 1
     const lvl = getLevelConfig();
     if (state === "playing" && lvl.hint) {
@@ -891,6 +1022,18 @@
       ctx.textAlign = "center";
       ctx.fillStyle = "#bae6fd";
       ctx.fillText(lvl.hint, WIDTH / 2, 33);
+    }
+
+    // Active power-up timers
+    const buffList = [];
+    if (activeBuffs.scoreBoost > 0) buffList.push(`2X SCORE ${Math.ceil(activeBuffs.scoreBoost)}s`);
+    if (activeBuffs.speedBoost > 0) buffList.push(`SPEED ${Math.ceil(activeBuffs.speedBoost)}s`);
+    if (activeBuffs.shield > 0) buffList.push(`SHIELD ${Math.ceil(activeBuffs.shield)}s`);
+    if (buffList.length > 0) {
+      ctx.font = "bold 12px Segoe UI, sans-serif";
+      ctx.textAlign = "right";
+      ctx.fillStyle = "#fde047";
+      ctx.fillText(buffList.join("  |  "), WIDTH - 16, 26);
     }
 
     if (damageFlashTimer > 0) {
@@ -909,6 +1052,18 @@
       ctx.textAlign = "center";
       ctx.fillStyle = "#bae6fd";
       ctx.fillText(lvl.hint, WIDTH / 2, 33);
+    }
+
+    // Active power-up timers
+    const buffList = [];
+    if (activeBuffs.scoreBoost > 0) buffList.push(`2X SCORE ${Math.ceil(activeBuffs.scoreBoost)}s`);
+    if (activeBuffs.speedBoost > 0) buffList.push(`SPEED ${Math.ceil(activeBuffs.speedBoost)}s`);
+    if (activeBuffs.shield > 0) buffList.push(`SHIELD ${Math.ceil(activeBuffs.shield)}s`);
+    if (buffList.length > 0) {
+      ctx.font = "bold 12px Segoe UI, sans-serif";
+      ctx.textAlign = "right";
+      ctx.fillStyle = "#fde047";
+      ctx.fillText(buffList.join("  |  "), WIDTH - 16, 26);
     }
 
     if (damageFlashTimer > 0) {
