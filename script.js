@@ -20,6 +20,7 @@
   const resumeBtn = document.getElementById("resumeBtn");
   const restartFromPauseBtn = document.getElementById("restartFromPauseBtn");
   const playAgainBtn = document.getElementById("playAgainBtn");
+  const nextLevelBtn = document.getElementById("nextLevelBtn");
 
   const finalScoreEl = document.getElementById("finalScore");
   const finalCaughtEl = document.getElementById("finalCaught");
@@ -42,6 +43,17 @@
       allowHazards: false,
       patterns: ["circular", "random"],
       hint: "Tutorial: Touch glowing fireflies to catch them! Reach 100 pts before time runs out.",
+    },
+    {
+      level: 2,
+      name: "Twilight Canopy",
+      duration: 90,
+      targetScore: 250,
+      maxEntities: 9,
+      speedScale: 0.9,
+      allowHazards: true,
+      patterns: ["zigzag", "circular", "random", "fast"],
+      hint: null,
     },
   ];
   const WIDTH = canvas.width;
@@ -230,6 +242,13 @@
     finalCaughtEl.textContent = caughtCount;
     finalComboEl.textContent = `x${maxCombo}`;
     newBestBadge.classList.toggle("hidden", !isNewBest);
+
+    const hasNextLevel = won && currentLevelIndex + 1 < LEVELS.length;
+    nextLevelBtn.classList.toggle("hidden", !hasNextLevel);
+    playAgainBtn.textContent = won && !hasNextLevel ? "Play Again" : "Retry Level";
+    playAgainBtn.classList.toggle("primary-btn", !hasNextLevel);
+    playAgainBtn.classList.toggle("secondary-btn", hasNextLevel);
+
     showOverlay(gameOverOverlay);
     playTone(won ? 523.25 : 196, 0.25, "triangle", 0.14);
   }
@@ -842,8 +861,22 @@
   });
   window.addEventListener("keyup", (e) => keys.delete(e.code));
 
-  startBtn.addEventListener("click", startGame);
-  playAgainBtn.addEventListener("click", startGame);
+  startBtn.addEventListener("click", () => {
+    currentLevelIndex = 0;
+    startGame();
+  });
+  nextLevelBtn.addEventListener("click", () => {
+    if (currentLevelIndex + 1 < LEVELS.length) {
+      currentLevelIndex += 1;
+      startGame();
+    }
+  });
+  playAgainBtn.addEventListener("click", () => {
+    if (currentLevelIndex + 1 >= LEVELS.length && score >= getLevelConfig().targetScore) {
+      currentLevelIndex = 0;
+    }
+    startGame();
+  });
   resumeBtn.addEventListener("click", togglePause);
   restartFromPauseBtn.addEventListener("click", startGame);
   pauseBtn.addEventListener("click", togglePause);
