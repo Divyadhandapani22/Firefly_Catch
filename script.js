@@ -208,13 +208,15 @@
     };
 
     const cfg = configs[type];
-    const angle = Math.random() * Math.PI * 2;
+    const heading = Math.random() * Math.PI * 2;
     entities.push({
       type,
-      x: 40 + Math.random() * (WIDTH - 80),
-      y: 40 + Math.random() * (HEIGHT - 120),
-      vx: Math.cos(angle) * cfg.speed,
-      vy: Math.sin(angle) * cfg.speed,
+      x: 48 + Math.random() * (WIDTH - 96),
+      y: 48 + Math.random() * (HEIGHT - 120),
+      heading,
+      baseSpeed: cfg.speed,
+      turnRate: (Math.random() - 0.5) * 2.4,
+      turnTimer: 0.6 + Math.random() * 1.4,
       r: cfg.r,
       points: cfg.points,
       color: cfg.color,
@@ -342,14 +344,29 @@
         entities.splice(i, 1);
         continue;
       }
-      e.wobble += dt * 4;
-      e.x += (e.vx + Math.sin(e.wobble) * 28) * dt;
-      e.y += (e.vy + Math.cos(e.wobble) * 22) * dt;
+      e.wobble += dt * 4.5;
+      e.turnTimer -= dt;
+      if (e.turnTimer <= 0) {
+        e.turnTimer = 0.5 + Math.random() * 1.5;
+        e.turnRate = (Math.random() - 0.5) * 3.2;
+      }
 
-      if (e.x < 24 || e.x > WIDTH - 24) e.vx *= -1;
-      if (e.y < 24 || e.y > HEIGHT - 70) e.vy *= -1;
+      e.heading += e.turnRate * dt;
+
+      // Softly steer back into playable arena near edges
+      const margin = 46;
+      if (e.x < margin || e.x > WIDTH - margin || e.y < margin || e.y > HEIGHT - 76) {
+        const toCenter = Math.atan2(HEIGHT * 0.45 - e.y, WIDTH * 0.5 - e.x);
+        const diff = Math.atan2(Math.sin(toCenter - e.heading), Math.cos(toCenter - e.heading));
+        e.heading += diff * Math.min(1, dt * 4.5);
+      }
+
+      const speedPulse = e.baseSpeed * (0.82 + 0.25 * Math.sin(e.wobble * 0.8));
+      e.x += (Math.cos(e.heading) * speedPulse + Math.sin(e.wobble) * 18) * dt;
+      e.y += (Math.sin(e.heading) * speedPulse + Math.cos(e.wobble * 1.3) * 16) * dt;
+
       e.x = Math.max(24, Math.min(WIDTH - 24, e.x));
-      e.y = Math.max(24, Math.min(HEIGHT - 70, e.y));
+      e.y = Math.max(24, Math.min(HEIGHT - 64, e.y));
 
       // Ambient glowing particle trail for fireflies
       if (e.type !== "moth" && Math.random() < dt * 10) {
