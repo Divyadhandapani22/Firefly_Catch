@@ -21,9 +21,11 @@
   const restartFromPauseBtn = document.getElementById("restartFromPauseBtn");
   const playAgainBtn = document.getElementById("playAgainBtn");
   const nextLevelBtn = document.getElementById("nextLevelBtn");
+  const mainMenuBtn = document.getElementById("mainMenuBtn");
   const levelSelectEl = document.getElementById("levelSelect");
 
   const finalScoreEl = document.getElementById("finalScore");
+  const finalLevelsEl = document.getElementById("finalLevels");
   const finalCaughtEl = document.getElementById("finalCaught");
   const finalComboEl = document.getElementById("finalCombo");
   const newBestBadge = document.getElementById("newBestBadge");
@@ -351,7 +353,11 @@
     if (reason === "lives") {
       endEyebrowEl.textContent = "OUT OF LIVES";
       endTitleEl.textContent = "Game Over!";
-      endSubtitleEl.textContent = "You lost all 3 lives to Shadow Moths.";
+      endSubtitleEl.textContent = "You lost all 3 lives to Red Hazards.";
+    } else if (won && currentLevelIndex === LEVELS.length - 1) {
+      endEyebrowEl.textContent = "ULTIMATE VICTORY";
+      endTitleEl.textContent = "Forest Master!";
+      endSubtitleEl.textContent = "You conquered all 5 levels of GO120 Firefly Catch!";
     } else {
       endEyebrowEl.textContent = won ? "LEVEL COMPLETE" : "TIME'S UP";
       endTitleEl.textContent = won ? "You Win!" : "Try Again!";
@@ -359,7 +365,9 @@
         ? `You reached the ${lvl.targetScore}-point goal in ${lvl.name}!`
         : `Score at least ${lvl.targetScore} points before the ${lvl.duration}s timer runs out.`;
     }
+    const completedLevels = won ? currentLevelIndex + 1 : currentLevelIndex;
     finalScoreEl.textContent = score;
+    finalLevelsEl.textContent = `${completedLevels} / ${LEVELS.length}`;
     finalCaughtEl.textContent = caughtCount;
     finalComboEl.textContent = `x${maxCombo}`;
     newBestBadge.classList.toggle("hidden", !isNewBest);
@@ -1174,6 +1182,12 @@
       currentLevelIndex = 0;
     }
     startGame();
+  });
+  mainMenuBtn.addEventListener("click", () => {
+    state = "start";
+    stopMusic();
+    renderLevelSelect();
+    showOverlay(startOverlay);
   });
   resumeBtn.addEventListener("click", togglePause);
   restartFromPauseBtn.addEventListener("click", startGame);
