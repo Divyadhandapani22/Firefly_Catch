@@ -23,9 +23,13 @@
   const finalCaughtEl = document.getElementById("finalCaught");
   const finalComboEl = document.getElementById("finalCombo");
   const newBestBadge = document.getElementById("newBestBadge");
+  const endEyebrowEl = document.getElementById("endEyebrow");
+  const endTitleEl = document.getElementById("endTitle");
+  const endSubtitleEl = document.getElementById("endSubtitle");
 
   const STORAGE_KEY = "go120_firefly_best_score";
   const GAME_DURATION = 120;
+  const TARGET_SCORE = 200;
   const WIDTH = canvas.width;
   const HEIGHT = canvas.height;
 
@@ -179,18 +183,24 @@
 
   function endGame() {
     state = "gameover";
+    const won = score >= TARGET_SCORE;
     const isNewBest = score > bestScore;
     if (isNewBest) {
       bestScore = score;
       localStorage.setItem(STORAGE_KEY, String(bestScore));
     }
     updateHud();
+    endEyebrowEl.textContent = won ? "LEVEL COMPLETE" : "TIME'S UP";
+    endTitleEl.textContent = won ? "You Win!" : "Try Again!";
+    endSubtitleEl.textContent = won
+      ? `You reached the ${TARGET_SCORE}-point goal and lit up the midnight forest!`
+      : `Score at least ${TARGET_SCORE} points before the 120s timer runs out.`;
     finalScoreEl.textContent = score;
     finalCaughtEl.textContent = caughtCount;
     finalComboEl.textContent = `x${maxCombo}`;
     newBestBadge.classList.toggle("hidden", !isNewBest);
     showOverlay(gameOverOverlay);
-    playTone(523.25, 0.25, "triangle", 0.14);
+    playTone(won ? 523.25 : 196, 0.25, "triangle", 0.14);
   }
 
   function spawnEntity() {
