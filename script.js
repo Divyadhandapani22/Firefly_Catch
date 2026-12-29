@@ -126,6 +126,7 @@
   let caughtCount = 0;
   let muted = false;
   let lastTimestamp = 0;
+  let animTime = 0;
   let spawnTimer = 0;
   let powerUpTimer = 0;
   let shakeTimer = 0;
@@ -496,9 +497,10 @@
     }
   }
 
-  function update(dt, now) {
+  function update(dt) {
     if (state !== "playing") return;
 
+    animTime += dt;
     timeLeft -= dt;
     if (timeLeft <= 0) {
       timeLeft = 0;
@@ -735,7 +737,7 @@
     ctx.fill();
 
     // Twinkling stars
-    const t = now * 0.001;
+    const t = animTime;
     for (const s of stars) {
       const alpha = 0.35 + 0.55 * Math.sin(t * 2 + s.phase);
       ctx.fillStyle = `rgba(226, 232, 240, ${alpha.toFixed(2)})`;
@@ -1109,8 +1111,8 @@
   function loop(now) {
     const dt = Math.min(0.05, (now - lastTimestamp) / 1000);
     lastTimestamp = now;
-    update(dt, now);
-    draw(now);
+    update(dt);
+    draw();
     requestAnimationFrame(loop);
   }
 
