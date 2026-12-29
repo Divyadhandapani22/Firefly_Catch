@@ -247,6 +247,31 @@
     popups.push({ x, y, text, color, life: 0.85 });
   }
 
+  function catchEntity(index) {
+    const e = entities[index];
+    entities.splice(index, 1);
+
+    if (e.type === "moth") {
+      score = Math.max(0, score + e.points);
+      combo = 1;
+      shakeTimer = 0.22;
+      emitParticles(e.x, e.y, "#a855f7", 18);
+      addPopup(e.x, e.y - 10, `${e.points} MOTH!`, "#f472b6");
+      playTone(130, 0.2, "sawtooth", 0.12);
+    } else {
+      const gained = e.points * combo;
+      score += gained;
+      caughtCount += 1;
+      combo = Math.min(8, combo + 1);
+      maxCombo = Math.max(maxCombo, combo);
+      player.swingTimer = 0.14;
+      emitParticles(e.x, e.y, e.color, 16);
+      addPopup(e.x, e.y - 10, `+${gained}${combo > 2 ? ` x${combo}` : ""}`, e.color);
+      playTone(420 + combo * 55, 0.12, "sine", 0.12);
+    }
+    updateHud();
+  }
+
   function triggerCatch() {
     if (state !== "playing") return;
     player.swingTimer = 0.18;
@@ -254,39 +279,17 @@
     let hitSomething = false;
     for (let i = entities.length - 1; i >= 0; i--) {
       const e = entities[i];
-      const dx = e.x - player.x;
-      const dy = e.y - player.y;
-      const dist = Math.hypot(dx, dy);
-
-      if (dist <= player.radius + e.r) {
+      if (Math.hypot(e.x - player.x, e.y - player.y) <= player.radius + e.r) {
         hitSomething = true;
-        entities.splice(i, 1);
-
-        if (e.type === "moth") {
-          score = Math.max(0, score + e.points);
-          combo = 1;
-          shakeTimer = 0.22;
-          emitParticles(e.x, e.y, "#a855f7", 18);
-          addPopup(e.x, e.y - 10, `${e.points} MOTH!`, "#f472b6");
-          playTone(130, 0.2, "sawtooth", 0.12);
-        } else {
-          const gained = e.points * combo;
-          score += gained;
-          caughtCount += 1;
-          combo = Math.min(8, combo + 1);
-          maxCombo = Math.max(maxCombo, combo);
-          emitParticles(e.x, e.y, e.color, 16);
-          addPopup(e.x, e.y - 10, `+${gained}${combo > 2 ? ` x${combo}` : ""}`, e.color);
-          playTone(420 + combo * 55, 0.12, "sine", 0.12);
-        }
+        catchEntity(i);
       }
     }
 
     if (!hitSomething) {
       combo = 1;
       playTone(220, 0.05, "triangle", 0.04);
+      updateHud();
     }
-    updateHud();
   }
 
   function update(dt, now) {
@@ -367,6 +370,12 @@
 
       e.x = Math.max(24, Math.min(WIDTH - 24, e.x));
       e.y = Math.max(24, Math.min(HEIGHT - 64, e.y));
+
+      // Catch firefly/moth on direct touch using circle-to-circle collision
+      if (Math.hypot(e.x - player.x, e.y - player.y) <= player.radius + e.r) {
+        catchEntity(i);
+        continue;
+      }
 
       // Ambient glowing particle trail for fireflies
       if (e.type !== "moth" && Math.random() < dt * 10) {
