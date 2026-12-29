@@ -195,28 +195,56 @@
     phase: Math.random() * Math.PI * 2,
   }));
 
-  // Web Audio API synth for zero-dependency arcade SFX
+  // Web Audio API synth for zero-dependency arcade SFX & ambient background music
   let audioCtx = null;
-  function playTone(freq, duration, type = "sine", volume = 0.12) {
-    if (muted) return;
+  let musicInterval = null;
+  let musicStep = 0;
+  const MELODY_NOTES = [261.63, 329.63, 392.0, 523.25, 392.0, 329.63, 293.66, 349.23];
+
+  function ensureAudioCtx() {
     if (!audioCtx) {
       const AudioContext = window.AudioContext || window.webkitAudioContext;
-      if (!AudioContext) return;
+      if (!AudioContext) return null;
       audioCtx = new AudioContext();
     }
     if (audioCtx.state === "suspended") {
       audioCtx.resume();
     }
-    const osc = audioCtx.createOscillator();
-    const gain = audioCtx.createGain();
+    return audioCtx;
+  }
+
+  function playTone(freq, duration, type = "sine", volume = 0.12) {
+    if (muted) return;
+    const ctxAudio = ensureAudioCtx();
+    if (!ctxAudio) return;
+    const osc = ctxAudio.createOscillator();
+    const gain = ctxAudio.createGain();
     osc.type = type;
-    osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
-    gain.gain.setValueAtTime(volume, audioCtx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+    osc.frequency.setValueAtTime(freq, ctxAudio.currentTime);
+    gain.gain.setValueAtTime(volume, ctxAudio.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctxAudio.currentTime + duration);
     osc.connect(gain);
-    gain.connect(audioCtx.destination);
+    gain.connect(ctxAudio.destination);
     osc.start();
-    osc.stop(audioCtx.currentTime + duration);
+    osc.stop(ctxAudio.currentTime + duration);
+  }
+
+  function startMusic() {
+    if (muted || musicInterval) return;
+    ensureAudioCtx();
+    musicInterval = setInterval(() => {
+      if (muted || state !== "playing") return;
+      const note = MELODY_NOTES[musicStep % MELODY_NOTES.length];
+      musicStep += 1;
+      playTone(note, 0.45, "sine", 0.035);
+    }, 480);
+  }
+
+  function stopMusic() {
+    if (musicInterval) {
+      clearInterval(musicInterval);
+      musicInterval = null;
+    }
   }
 
   function getLevelConfig() {
@@ -292,21 +320,25 @@
     state = "playing";
     showOverlay(null);
     lastTimestamp = performance.now();
+    startMusic();
   }
 
   function togglePause() {
     if (state === "playing") {
       state = "paused";
+      stopMusic();
       showOverlay(pauseOverlay);
     } else if (state === "paused") {
       state = "playing";
       showOverlay(null);
       lastTimestamp = performance.now();
+      startMusic();
     }
   }
 
   function endGame(reason = "time") {
     state = "gameover";
+    stopMusic();
     const lvl = getLevelConfig();
     const won = reason === "time" && score >= lvl.targetScore;
     const isNewBest = score > bestScore;
@@ -1120,6 +1152,8 @@
     } else if (e.code === "KeyM") {
       muted = !muted;
       muteBtn.textContent = `Sound: ${muted ? "OFF" : "ON"}`;
+      if (muted) stopMusic();
+      else if (state === "playing") startMusic();
     }
   });
   window.addEventListener("keyup", (e) => keys.delete(e.code));
@@ -1145,6 +1179,8 @@
   muteBtn.addEventListener("click", () => {
     muted = !muted;
     muteBtn.textContent = `Sound: ${muted ? "OFF" : "ON"}`;
+    if (muted) stopMusic();
+    else if (state === "playing") startMusic();
   });
 
   // Initial render
